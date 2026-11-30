@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-// Sanglune : le jeu (dossier « jeu », HTML5) affiché en plein écran dans une vue web, sans connexion.
+// Lunacrypt : le jeu (dossier « jeu », HTML5) affiché en plein écran dans une vue web, sans connexion.
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?

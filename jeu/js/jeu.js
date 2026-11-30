@@ -1,5 +1,5 @@
 'use strict';
-// Sanglune : roguelite en salles, vue de dessus. On bouge au pouce, on attaque seul quand on s'arrête.
+// Lunacrypt : roguelite en salles, vue de dessus. On bouge au pouce, on attaque seul quand on s'arrête.
 
 const cv = document.getElementById('jeu');
 const ecran = cv.getContext('2d');
@@ -12,9 +12,10 @@ let noirCtx = null, noirImg = null, noirV = null;
 let LW = 160, LH = 340, SC = 1, OX = 0, OY = 0, ST = 0, SB = 0;
 
 const SALLES = 6; // 5 salles + le boss, par chapitre
-const CLE = 'sanglune-v1';
+const CLE = 'lunacrypt-v1';
 let sauve = { meilleur: -1, ames: 0, parties: 0, son: true };
-try { const s = JSON.parse(localStorage.getItem(CLE)); if (s) sauve = Object.assign(sauve, s); } catch (e) { /* stockage indisponible */ }
+// reprend la sauvegarde de l'ancien nom (Sanglune) si elle existe
+try { const s = JSON.parse(localStorage.getItem(CLE) || localStorage.getItem('sanglune-v1')); if (s) sauve = Object.assign(sauve, s); } catch (e) { /* stockage indisponible */ }
 function sauver() { try { localStorage.setItem(CLE, JSON.stringify(sauve)); } catch (e) { /* rien */ } }
 SFX.actif = sauve.son;
 
@@ -1103,12 +1104,15 @@ function dessinerAccueil() {
     ctx.drawImage(sp.n, Math.round(xc), Math.round(yc));
   }
   // titre : lettres qui ondulent
-  const titre = 'SANGLUNE', sc = 3, e = entree(0, t0);
-  let cx = Math.round(LW / 2 - largeurTexte(titre, sc) / 2);
+  const titre = 'LUNACRYPT', sc = 3, e = entree(0, t0);
+  // espacement resserré si l'écran est étroit (9 lettres en gros)
+  const ecart = largeurTexte(titre, sc) > LW - 8 ? 1 : sc;
+  const larg = [...titre].reduce((s, ch) => s + glyphe(ch).w * sc + ecart, -ecart);
+  let cx = Math.round(LW / 2 - larg / 2);
   ctx.save(); ctx.globalAlpha = e.a; ctx.translate(0, -e.d);
   [...titre].forEach((ch, i) => {
     texte(ctx, ch, cx, ST + 22 + flotte(2.2, 2, i * 0.55), '#f2eefc', sc, 'g', '#07050c', '#8e1b2a');
-    cx += (glyphe(ch).w + 1) * sc;
+    cx += glyphe(ch).w * sc + ecart;
   });
   ctx.restore();
   avec(1, () => texte(ctx, 'LA NUIT NE FINIT JAMAIS', LW / 2, ST + 52, '#ffb1a3', 1, 'c'), t0);

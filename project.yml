@@ -1,4 +1,4 @@
-name: Sanglune
+name: Lunacrypt
 options:
   bundleIdPrefix: io.github.hiraku92
   deploymentTarget:
@@ -15,7 +15,7 @@ settings:
     CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
-  Sanglune:
+  Lunacrypt:
     type: application
     platform: iOS
     sources:
@@ -25,12 +25,12 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.hiraku92.sanglune
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hiraku92.lunacrypt
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Sanglune
+        CFBundleDisplayName: Lunacrypt
         LSRequiresIPhoneOS: true
         UIRequiresFullScreen: true
         UIStatusBarHidden: true

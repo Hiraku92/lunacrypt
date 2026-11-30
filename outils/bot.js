@@ -1,4 +1,4 @@
-// Joueur automatique pour tester Sanglune en accéléré (à coller dans la console de la page).
+// Joueur automatique pour tester Lunacrypt en accéléré (à coller dans la console de la page).
 window.bot = function (secondes, choixDon, esquive) {
   const h = G.heros, log = []; let last = '', i = 0;
   const chemin = () => {
