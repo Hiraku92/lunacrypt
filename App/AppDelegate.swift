@@ -49,6 +49,29 @@ final class JeuViewController: UIViewController, WKNavigationDelegate {
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
     }
 
+    // Zones masquées (encoche, Dynamic Island, barre d'accueil) : on les donne au jeu nous-mêmes,
+    // car la vue web ne les signale pas toujours (ou trop tard) dans env(safe-area-inset-*).
+    private func envoyerZoneSure() {
+        guard web != nil else { return }
+        let marges = view.window?.safeAreaInsets ?? view.safeAreaInsets
+        let js = "window.zoneSure={top:\(marges.top),bottom:\(marges.bottom)};window.majZoneSure&&window.majZoneSure();"
+        web.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        envoyerZoneSure()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        envoyerZoneSure()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        envoyerZoneSure()
+    }
+
     // Si le moteur web s'arrête (mémoire), on recharge le jeu au lieu d'afficher un écran noir.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webView.reload()

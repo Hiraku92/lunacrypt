@@ -13,11 +13,22 @@ let LW = 160, LH = 340, SC = 1, OX = 0, OY = 0, ST = 0, SB = 0;
 
 const SALLES = 6; // 5 salles + le boss, par chapitre
 const CLE = 'lunacrypt-v1';
-let sauve = { meilleur: -1, ames: 0, parties: 0, son: true };
+let sauve = { meilleur: -1, ames: 0, parties: 0, son: true, langue: null, tuto: null };
 // reprend la sauvegarde de l'ancien nom (Sanglune) si elle existe
 try { const s = JSON.parse(localStorage.getItem(CLE) || localStorage.getItem('sanglune-v1')); if (s) sauve = Object.assign(sauve, s); } catch (e) { /* stockage indisponible */ }
 function sauver() { try { localStorage.setItem(CLE, JSON.stringify(sauve)); } catch (e) { /* rien */ } }
 SFX.actif = sauve.son;
+// langue : celle du téléphone au premier lancement (français sinon anglais), puis le choix du joueur
+let LANG = sauve.langue || ((navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en');
+function L(fr, en) { return LANG === 'en' ? en : fr; }
+function basculerLangue() {
+  LANG = LANG === 'fr' ? 'en' : 'fr';
+  sauve.langue = LANG; sauver();
+  document.documentElement.lang = LANG;
+}
+document.documentElement.lang = LANG;
+// le tutoriel est proposé une fois aux nouveaux joueurs (pas à ceux qui ont déjà joué)
+if (sauve.tuto === null) sauve.tuto = sauve.parties > 0;
 
 const G = {
   scene: 'accueil', scenePrec: null, sceneT: 0, aFaire: null, appui: null, offresT: 0, bump: 0, t: 0, ui: [], partie: null, heros: null, grille: null, lumieres: [],
@@ -31,7 +42,9 @@ const inp = { actif: false, id: null, ox: 0, oy: 0, x: 0, y: 0, touches: {} };
 function redimensionner() {
   const dpr = window.devicePixelRatio || 1;
   const z = getComputedStyle(document.getElementById('zone'));
-  const st = parseFloat(z.paddingTop) || 0, sb = parseFloat(z.paddingBottom) || 0;
+  // encoche / Dynamic Island : la plus grande des deux mesures (CSS ou envoyée par l'app iPhone)
+  const zs = window.zoneSure || {};
+  const st = Math.max(parseFloat(z.paddingTop) || 0, zs.top || 0), sb = Math.max(parseFloat(z.paddingBottom) || 0, zs.bottom || 0);
   const cw = Math.round(window.innerWidth * dpr), ch = Math.round(window.innerHeight * dpr);
   if (cw < 50 || ch < 50) return;
   const besoin = HUDH + MURH + 240 + 12;
@@ -64,21 +77,24 @@ function redimensionner() {
 }
 
 // ------------------------------------------------------------------ dons
-const RARETES = [{ nom: 'COMMUN', col: '#b9b2d6', poids: 6 }, { nom: 'RARE', col: '#7fb4ff', poids: 3 }, { nom: 'ÉPIQUE', col: '#e06aff', poids: 1.4 }];
+const RARETES = [{ nom: 'COMMUN', nomEn: 'COMMON', col: '#b9b2d6', poids: 6 }, { nom: 'RARE', nomEn: 'RARE', col: '#7fb4ff', poids: 3 }, { nom: 'ÉPIQUE', nomEn: 'EPIC', col: '#e06aff', poids: 1.4 }];
 const DONS = [
-  { id: 'double', nom: 'DOUBLE LAME', desc: 'UNE DAGUE DE PLUS À CHAQUE ATTAQUE.', rare: 1, max: 3, f: h => h.s.multi++ },
-  { id: 'eventail', nom: 'ÉVENTAIL', desc: 'DEUX DAGUES EN PLUS, EN DIAGONALE.', rare: 1, max: 2, f: h => h.s.eventail++ },
-  { id: 'arriere', nom: 'DAGUE ARRIÈRE', desc: 'UNE DAGUE PART AUSSI DANS TON DOS.', rare: 0, max: 1, f: h => { h.s.arriere = 1; } },
-  { id: 'ricochet', nom: 'RICOCHET', desc: 'TES DAGUES REBONDISSENT DEUX FOIS SUR LES MURS.', rare: 1, max: 2, f: h => { h.s.rebond += 2; } },
-  { id: 'percant', nom: 'PERÇANTE', desc: 'TES DAGUES TRAVERSENT LES ENNEMIS.', rare: 2, max: 1, f: h => { h.s.percant = true; } },
-  { id: 'soif', nom: 'SOIF DE SANG', desc: 'CHAQUE ENNEMI VAINCU TE REND 3 % DE VIE.', rare: 1, max: 3, f: h => { h.s.vol += 0.03; } },
-  { id: 'orbites', nom: 'LAMES ORBITALES', desc: 'DEUX LAMES TOURNENT AUTOUR DE TOI ET BLOQUENT LES TIRS.', rare: 2, max: 2, f: h => { h.s.orbes += 2; } },
-  { id: 'cadence', nom: 'CADENCE', desc: 'TU ATTAQUES 25 % PLUS VITE.', rare: 0, max: 4, f: h => { h.s.cadence *= 1.25; } },
-  { id: 'force', nom: 'FORCE', desc: 'TES DÉGÂTS AUGMENTENT DE 25 %.', rare: 0, max: 5, f: h => { h.s.degats *= 1.25; } },
-  { id: 'critique', nom: 'COUP CRITIQUE', desc: '+15 % DE CHANCES DE FAIRE DOUBLE DÉGÂTS.', rare: 1, max: 3, f: h => { h.s.crit += 0.15; } },
-  { id: 'vitalite', nom: 'VITALITÉ', desc: 'VIE MAXIMALE +20 %, ET TU LA RÉCUPÈRES.', rare: 0, max: 4, f: h => { const g = Math.round(h.pvMax * 0.2); h.pvMax += g; h.pv += g; } },
-  { id: 'soin', nom: 'SOIN', desc: 'TU RÉCUPÈRES 40 % DE TA VIE.', rare: 0, max: 99, f: h => { h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * 0.4)); }, cond: h => h.pv < h.pvMax * 0.8 },
+  { id: 'double', nomEn: 'MULTISHOT', descEn: 'ONE MORE DAGGER WITH EACH ATTACK.', nom: 'DOUBLE LAME', desc: 'UNE DAGUE DE PLUS À CHAQUE ATTAQUE.', rare: 1, max: 3, f: h => h.s.multi++ },
+  { id: 'eventail', nomEn: 'FAN', descEn: 'TWO EXTRA DAGGERS, DIAGONALLY.', nom: 'ÉVENTAIL', desc: 'DEUX DAGUES EN PLUS, EN DIAGONALE.', rare: 1, max: 2, f: h => h.s.eventail++ },
+  { id: 'arriere', nomEn: 'REAR DAGGER', descEn: 'A DAGGER ALSO FLIES BEHIND YOU.', nom: 'DAGUE ARRIÈRE', desc: 'UNE DAGUE PART AUSSI DANS TON DOS.', rare: 0, max: 1, f: h => { h.s.arriere = 1; } },
+  { id: 'ricochet', nomEn: 'RICOCHET', descEn: 'YOUR DAGGERS BOUNCE OFF WALLS TWICE.', nom: 'RICOCHET', desc: 'TES DAGUES REBONDISSENT DEUX FOIS SUR LES MURS.', rare: 1, max: 2, f: h => { h.s.rebond += 2; } },
+  { id: 'percant', nomEn: 'PIERCING', descEn: 'YOUR DAGGERS GO THROUGH ENEMIES.', nom: 'PERÇANTE', desc: 'TES DAGUES TRAVERSENT LES ENNEMIS.', rare: 2, max: 1, f: h => { h.s.percant = true; } },
+  { id: 'soif', nomEn: 'BLOODTHIRST', descEn: 'EACH ENEMY SLAIN HEALS 3 % OF YOUR LIFE.', nom: 'SOIF DE SANG', desc: 'CHAQUE ENNEMI VAINCU TE REND 3 % DE VIE.', rare: 1, max: 3, f: h => { h.s.vol += 0.03; } },
+  { id: 'orbites', nomEn: 'ORBITING BLADES', descEn: 'TWO BLADES CIRCLE YOU AND BLOCK SHOTS.', nom: 'LAMES ORBITALES', desc: 'DEUX LAMES TOURNENT AUTOUR DE TOI ET BLOQUENT LES TIRS.', rare: 2, max: 2, f: h => { h.s.orbes += 2; } },
+  { id: 'cadence', nomEn: 'ATTACK SPEED', descEn: 'YOU ATTACK 25 % FASTER.', nom: 'CADENCE', desc: 'TU ATTAQUES 25 % PLUS VITE.', rare: 0, max: 4, f: h => { h.s.cadence *= 1.25; } },
+  { id: 'force', nomEn: 'STRENGTH', descEn: 'YOUR DAMAGE GOES UP BY 25 %.', nom: 'FORCE', desc: 'TES DÉGÂTS AUGMENTENT DE 25 %.', rare: 0, max: 5, f: h => { h.s.degats *= 1.25; } },
+  { id: 'critique', nomEn: 'CRITICAL HIT', descEn: '+15 % CHANCE TO DEAL DOUBLE DAMAGE.', nom: 'COUP CRITIQUE', desc: '+15 % DE CHANCES DE FAIRE DOUBLE DÉGÂTS.', rare: 1, max: 3, f: h => { h.s.crit += 0.15; } },
+  { id: 'vitalite', nomEn: 'VITALITY', descEn: 'MAX LIFE +20 %, AND YOU GET IT BACK.', nom: 'VITALITÉ', desc: 'VIE MAXIMALE +20 %, ET TU LA RÉCUPÈRES.', rare: 0, max: 4, f: h => { const g = Math.round(h.pvMax * 0.2); h.pvMax += g; h.pv += g; } },
+  { id: 'soin', nomEn: 'HEAL', descEn: 'YOU RECOVER 40 % OF YOUR LIFE.', nom: 'SOIN', desc: 'TU RÉCUPÈRES 40 % DE TA VIE.', rare: 0, max: 99, f: h => { h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * 0.4)); }, cond: h => h.pv < h.pvMax * 0.8 },
 ];
+
+function nomDon(d) { return L(d.nom, d.nomEn); }
+function descDon(d) { return L(d.desc, d.descEn); }
 
 function tirerOffres() {
   const p = G.partie, h = G.heros;
@@ -95,21 +111,26 @@ function tirerOffres() {
 }
 
 // ------------------------------------------------------------------ partie et salles
-function nouvellePartie() {
-  G.partie = { ch: 0, salle: 0, niveau: 1, xp: 0, ames: 0, tues: 0, relances: 1, dons: {}, enAttente: 0 };
+function nomChap(i) { return L(CHAPITRES[i].nom, CHAPITRES[i].nomEn); }
+function nomBoss(i) { return L(CHAPITRES[i].nomBoss, CHAPITRES[i].nomBossEn); }
+
+function nouvellePartie(tuto = false) {
+  G.partie = { ch: 0, salle: 0, niveau: 1, xp: 0, ames: 0, tues: 0, relances: 1, dons: {}, enAttente: 0, tuto };
+  G.tuto = tuto ? { etape: 0, t: 0, dist: 0 } : null;
   G.heros = {
     x: ARW / 2, y: ARH - 18, r: 4, pv: 150, pvMax: 150, vit: 82, cd: 0.3, face: 1, inv: 0, marche: 0, bouge: false,
     s: { degats: 14, cadence: 1.6, multi: 1, eventail: 0, arriere: 0, rebond: 0, percant: false, crit: 0.05, vol: 0, orbes: 0 },
   };
-  sauve.parties++; sauver();
+  if (!tuto) { sauve.parties++; sauver(); }
   G.scene = 'jeu';
+  G.voile = 1;
   entrerSalle(true);
 }
 
 function entrerSalle(debutChap) {
   const p = G.partie;
   G.boss = p.salle === SALLES - 1;
-  const plan = G.boss ? PLAN_BOSS : PLANS[Math.floor(Math.random() * PLANS.length)];
+  const plan = p.tuto ? [] : (G.boss ? PLAN_BOSS : PLANS[Math.floor(Math.random() * PLANS.length)]);
   G.grille = creerGrille(plan);
   G.graine = Math.floor(Math.random() * 1e9);
   G.lumieres = construireDecor(decorCnv, p.ch, G.grille, G.graine, OX, OY, LW, LH);
@@ -119,14 +140,16 @@ function entrerSalle(debutChap) {
   const h = G.heros;
   h.x = ARW / 2; h.y = ARH - 18; h.cd = 0.4; h.inv = 0;
   inp.actif = false;
-  if (debutChap) G.banniere = { t: 2.6, l1: 'CHAPITRE ' + (p.ch + 1), l2: CHAPITRES[p.ch].nom };
-  else if (G.boss) G.banniere = { t: 2.4, l1: 'SALLE DU BOSS', l2: CHAPITRES[p.ch].nomBoss };
+  if (p.tuto) { G.attente = 1e9; return; } // le tutoriel fait apparaître ses ennemis lui-même
+  if (debutChap) G.banniere = { t: 2.6, l1: () => L('CHAPITRE ', 'CHAPTER ') + (p.ch + 1), l2: () => nomChap(p.ch) };
+  else if (G.boss) G.banniere = { t: 2.4, l1: () => L('SALLE DU BOSS', 'BOSS ROOM'), l2: () => nomBoss(p.ch) };
   const prog = p.ch * SALLES + p.salle;
   if (prog > sauve.meilleur) { sauve.meilleur = prog; sauver(); }
 }
 
 function salleSuivante() {
   const p = G.partie;
+  if (p.tuto) { finTuto(); return; }
   if (G.boss) {
     if (p.ch >= CHAPITRES.length - 1) { terminer(true); return; }
     p.ch++; p.salle = 0;
@@ -308,7 +331,10 @@ function blesserHeros(d) {
   SFX.jouer('blesse');
   G.nombres.push({ x: h.x, y: h.y - 24, t: 0.7, txt: '-' + d, col: '#ff5a5a' });
   etincelles(h.x, h.y - 6, '#ff3b4f', 6);
-  if (h.pv <= 0) { h.pv = 0; terminer(false); }
+  if (h.pv <= 0) {
+    if (G.partie.tuto) h.pv = 1; // personne ne meurt pendant le tutoriel
+    else { h.pv = 0; terminer(false); }
+  }
 }
 
 // ------------------------------------------------------------------ IA
@@ -631,7 +657,9 @@ function maj(dt) {
     }
   }
   G.coeurs = G.coeurs.filter(c => !c.pris && c.t < 12);
-  if (G.nettoyee && G.ames.length === 0 && p.enAttente > 0) ouvrirDon();
+  const lireOscar = p.tuto && G.tuto.etape === 2 && G.tuto.t < 3; // laisse le temps de lire avant les dons
+  if (G.nettoyee && G.ames.length === 0 && p.enAttente > 0 && !lireOscar) ouvrirDon();
+  if (p.tuto) majTuto(dt);
   majEffets(dt);
 }
 
@@ -643,6 +671,65 @@ function majEffets(dt) {
 }
 
 function besoinXp(niv) { return 6 + niv * 5; }
+
+// ------------------------------------------------------------------ tutoriel
+// Oscar, un crâne bavard, explique le jeu en trois gestes. On peut passer à tout moment.
+const TUTO = [
+  { fr: 'SALUT ! MOI C\'EST OSCAR, CRÂNE ET GUIDE. GLISSE TON POUCE N\'IMPORTE OÙ POUR BOUGER.', en: 'HI! I\'M OSCAR, A SKULL AND YOUR GUIDE. SLIDE YOUR THUMB ANYWHERE TO MOVE.' },
+  { fr: 'UN SQUELETTE ! ARRÊTE DE BOUGER : À L\'ARRÊT, TU LANCES TES DAGUES TOUT SEUL.', en: 'A SKELETON! STOP MOVING: WHEN YOU STAND STILL, YOU THROW DAGGERS BY YOURSELF.' },
+  { fr: 'BRAVO ! SES ÂMES FILENT VERS TOI. ASSEZ D\'ÂMES = UN NIVEAU = UN DON.', en: 'NICE! ITS SOULS FLY TO YOU. ENOUGH SOULS = A LEVEL = A SKILL.' },
+  { fr: 'LA PORTE EST OUVERTE, FILE ! ET NE MEURS PAS TROP VITE, J\'AI HORREUR DES ADIEUX.', en: 'THE DOOR IS OPEN, GO! AND DON\'T DIE TOO FAST, I HATE GOODBYES.' },
+];
+function lancerTuto() { nouvellePartie(true); }
+function finTuto() {
+  sauve.tuto = true; sauver();
+  nouvellePartie();
+}
+function etapeTuto(n) { G.tuto.etape = n; G.tuto.t = 0; SFX.jouer('ui'); }
+function majTuto(dt) {
+  const T = G.tuto, h = G.heros;
+  T.t += dt;
+  if (T.etape === 0) {
+    if (h.bouge) T.dist += h.vit * dt;
+    if (T.dist > 70 && T.t > 1.2) {
+      etapeTuto(1);
+      // le squelette arrive loin du héros, pour qu'il ait le temps de comprendre
+      const e = creerEnnemi('squelette', ARW / 2, h.y > ARH / 2 ? 50 : ARH - 40);
+      e.pv = e.pvMax = 40; e.vit = 7; e.contact = 3; e.xp = besoinXp(1);
+      G.ennemis.push(e); G.apparus = true;
+      SFX.jouer('apparition');
+    }
+  } else if (T.etape === 1) {
+    if (G.nettoyee) etapeTuto(2);
+  } else if (T.etape === 2) {
+    if (G.partie.niveau > 1 && G.partie.enAttente === 0 && G.scene === 'jeu') etapeTuto(3);
+  }
+}
+function dessinerTuto() {
+  const T = G.tuto;
+  if (!T || G.scene !== 'jeu') return;
+  const msg = L(TUTO[T.etape].fr, TUTO[T.etape].en);
+  const w = Math.min(LW - 8, 156), x = Math.floor((LW - w) / 2);
+  const lignes = couper(msg, w - 30);
+  const h = 8 + lignes.length * 9 + 14;
+  // dernière étape : la porte doit rester visible, la bulle se met loin du héros
+  const y = T.etape < 3 ? ST + HUDH + 3 : (G.heros.y > ARH / 2 ? OY + 30 : OY + ARH - h - 8);
+  const ecrit = Math.floor(T.t * 45), parle = ecrit < msg.length;
+  avec(0, () => {
+    panneau(x, y, w, h, '#e3b44c', '#14101f');
+    // Oscar claque des dents quand il parle
+    const saut = parle ? (Math.floor(G.t * 14) % 2) : flotte(3, 1);
+    panneau(x + 4, y + 4, 21, 18, '#3b3358', '#07050c');
+    ctx.drawImage(SP.crane3.n, x + 7, y + 7 + saut);
+    let reste = ecrit;
+    lignes.forEach((l, k) => {
+      if (reste > 0) texte(ctx, l.slice(0, reste), x + 29, y + 5 + k * 9, '#f2eefc', 1, 'g', null);
+      reste -= l.length + 1;
+    });
+    bouton(L('PASSER', 'SKIP'), x + w - 46, y + h - 15, 42, 12, 'sombre', finTuto);
+  }, T.t);
+}
+
 
 function ouvrirDon() {
   tirerOffres();
@@ -949,12 +1036,15 @@ function dessinerHud() {
   panneau(4, y0 + 2, 16, 16);
   ctx.drawImage(SP.iconesP.pause.n, 10, y0 + 7);
   G.ui.push({ x: 0, y: 0, w: 26, h: y0 + 22, fn: () => { G.scene = 'pause'; inp.actif = false; SFX.jouer('ui'); } });
-  texte(ctx, C.nom, LW / 2, y0 + 3, '#b9b2d6', 1, 'c');
-  texte(ctx, G.boss ? 'BOSS' : 'SALLE ' + (p.salle + 1) + '/' + (SALLES - 1), LW / 2, y0 + 12, G.boss ? '#ff6a5a' : '#f2eefc', 1, 'c');
+  if (p.tuto) texte(ctx, L('TUTORIEL', 'TUTORIAL'), LW / 2, y0 + 7, '#b9b2d6', 1, 'c');
+  else {
+    texte(ctx, nomChap(p.ch), LW / 2, y0 + 3, '#b9b2d6', 1, 'c');
+    texte(ctx, G.boss ? 'BOSS' : L('SALLE ', 'ROOM ') + (p.salle + 1) + '/' + (SALLES - 1), LW / 2, y0 + 12, G.boss ? '#ff6a5a' : '#f2eefc', 1, 'c');
+  }
   const ws = largeurTexte(String(p.ames)), saut = G.bump > 0 ? -Math.round(Math.sin(G.bump / 0.22 * Math.PI) * 2) : 0;
   texte(ctx, String(p.ames), LW - 5, y0 + 12 + saut, G.bump > 0 ? '#bfe0ff' : '#f2eefc', 1, 'd');
   ctx.drawImage(SP.ame.n, LW - 10 - ws, y0 + 14 + saut);
-  const nv = 'NIV.' + p.niveau, wn = largeurTexte(nv);
+  const nv = L('NIV.', 'LV.') + p.niveau, wn = largeurTexte(nv);
   texte(ctx, nv, 4, y0 + 21, '#ffd27a', 1);
   const bx = 8 + wn, bw = LW - bx - 4;
   ctx.fillStyle = '#3b3358'; ctx.fillRect(bx, y0 + 21, bw, 7);
@@ -965,7 +1055,7 @@ function dessinerHud() {
   const boss = G.ennemis.find(e => e.boss);
   if (boss) {
     const by = OY - MURH + 3;
-    texte(ctx, C.nomBoss, LW / 2, by, '#ffd27a', 1, 'c');
+    texte(ctx, nomBoss(p.ch), LW / 2, by, '#ffd27a', 1, 'c');
     const w = ARW - 20, x = OX + 10;
     ctx.fillStyle = '#d9a441'; ctx.fillRect(x - 1, by + 10, w + 2, 6);
     ctx.fillStyle = '#07050c'; ctx.fillRect(x, by + 11, w, 4);
@@ -994,9 +1084,10 @@ function dessinerBanniere() {
   const dx = Math.round((1 - easeOutBack(Math.min(1, (2.6 - b.t) / 0.5))) * -LW * 0.5) + Math.round(Math.min(0, b.t - 0.4) * -LW * 1.5);
   ctx.globalAlpha = 0.65 * a; ctx.fillStyle = '#07050c'; ctx.fillRect(0, y - 6, LW, 34); ctx.globalAlpha = a;
   ctx.fillStyle = CHAPITRES[G.partie.ch].accent; ctx.fillRect(0, y - 6, LW, 1); ctx.fillRect(0, y + 27, LW, 1);
-  texte(ctx, b.l1, LW / 2 + dx, y, CHAPITRES[G.partie.ch].accent, 1, 'c');
-  const sc = largeurTexte(b.l2, 2) <= LW - 8 ? 2 : 1;
-  texte(ctx, b.l2, LW / 2 - dx, y + (sc === 2 ? 11 : 13) + flotte(3, 1), '#f2eefc', sc, 'c');
+  const l1 = b.l1(), l2 = b.l2();
+  texte(ctx, l1, LW / 2 + dx, y, CHAPITRES[G.partie.ch].accent, 1, 'c');
+  const sc = largeurTexte(l2, 2) <= LW - 8 ? 2 : 1;
+  texte(ctx, l2, LW / 2 - dx, y + (sc === 2 ? 11 : 13) + flotte(3, 1), '#f2eefc', sc, 'c');
   ctx.globalAlpha = 1;
 }
 
@@ -1006,15 +1097,15 @@ function dessinerDon() {
   const p = G.partie, t0 = G.t - (G.offresT || 0);
   voile(Math.min(0.8, G.sceneT * 4));
   const w = Math.min(LW - 10, 152), x = Math.floor((LW - w) / 2);
-  let y = ST + 30;
-  avec(0, () => texte(ctx, 'NIVEAU ' + p.niveau, LW / 2, y + flotte(2.5, 1.5), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
-  y += 20;
-  avec(1, () => texte(ctx, 'CHOISIS UN DON', LW / 2, y, '#f2eefc', 1, 'c'), G.sceneT);
-  y += 14;
-  G.offres.forEach((d, i) => {
+  // les cartes sont posées en bas de l'écran, à portée du pouce
+  const cartes = G.offres.map(d => { const lignes = couper(descDon(d), w - 40); return { d, lignes, h: Math.max(44, 27 + lignes.length * 9) }; });
+  const total = cartes.reduce((s, c) => s + c.h + 6, 0) + 4 + 18;
+  let y = Math.max(ST + 64, LH - SB - 14 - total);
+  const yt = y - 34;
+  avec(0, () => texte(ctx, L('NIVEAU ', 'LEVEL ') + p.niveau, LW / 2, yt + flotte(2.5, 1.5), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
+  avec(1, () => texte(ctx, L('CHOISIS UN DON', 'CHOOSE A SKILL'), LW / 2, yt + 20, '#f2eefc', 1, 'c'), G.sceneT);
+  cartes.forEach(({ d, lignes, h }, i) => {
     const R = RARETES[d.rare];
-    const lignes = couper(d.desc, w - 40);
-    const h = Math.max(44, 27 + lignes.length * 9);
     const cle = 'don' + i, bas = appuye(cle), yy = y + (bas ? 1 : 0);
     avec(i + 2, () => {
       let bord = R.col;
@@ -1025,8 +1116,8 @@ function dessinerDon() {
       ctx.fillStyle = R.col; ctx.fillRect(x + 4, yy + 4, 28, 1); ctx.fillRect(x + 4, yy + 31, 28, 1); ctx.fillRect(x + 4, yy + 4, 1, 28); ctx.fillRect(x + 31, yy + 4, 1, 28);
       const ic = SP.icones[d.id];
       ctx.drawImage(ic.n, Math.round(x + 18 - ic.w / 2), Math.round(yy + 18 - ic.h / 2) + flotte(3, 1.5, i * 1.3));
-      texte(ctx, R.nom + ((p.dons[d.id] || 0) ? ' · ' + ((p.dons[d.id] || 0) + 1) : ''), x + 37, yy + 4, R.col, 1);
-      texte(ctx, d.nom, x + 37, yy + 13, '#ffffff', 1);
+      texte(ctx, L(R.nom, R.nomEn) + ((p.dons[d.id] || 0) ? ' · ' + ((p.dons[d.id] || 0) + 1) : ''), x + 37, yy + 4, R.col, 1);
+      texte(ctx, nomDon(d), x + 37, yy + 13, '#ffffff', 1);
       lignes.forEach((l, k) => texte(ctx, l, x + 37, yy + 23 + k * 9, '#c9c3e0', 1, 'g', null));
     }, t0, 'x', i % 2 ? -1 : 1);
     G.ui.push({ x, y, w, h, fn: () => choisirDon(d), cle });
@@ -1035,8 +1126,8 @@ function dessinerDon() {
   y += 4;
   const yr = y;
   avec(5, () => {
-    if (p.relances > 0) bouton('RELANCER (' + p.relances + ' GRATUITE)', x + 10, yr, w - 20, 18, 'sombre', () => { p.relances--; tirerOffres(); });
-    else texte(ctx, 'PLUS DE RELANCE POUR CETTE PARTIE', LW / 2, yr + 5, '#6b6798', 1, 'c', null);
+    if (p.relances > 0) bouton(L('RELANCER (' + p.relances + ' GRATUITE)', 'REROLL (' + p.relances + ' FREE)'), x + 10, yr, w - 20, 18, 'sombre', () => { p.relances--; tirerOffres(); });
+    else texte(ctx, L('PLUS DE RELANCE POUR CETTE PARTIE', 'NO REROLL LEFT THIS RUN'), LW / 2, yr + 5, '#6b6798', 1, 'c', null);
   }, t0);
 }
 
@@ -1045,16 +1136,16 @@ function dessinerPause() {
   voile(Math.min(0.82, G.sceneT * 5));
   const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2);
   let y = ST + 40;
-  avec(0, () => texte(ctx, 'PAUSE', LW / 2, y + flotte(2, 1.5), '#f2eefc', 2, 'c', '#07050c', '#3b3358'), G.sceneT, 'y', -1);
+  avec(0, () => texte(ctx, L('PAUSE', 'PAUSED'), LW / 2, y + flotte(2, 1.5), '#f2eefc', 2, 'c', '#07050c', '#3b3358'), G.sceneT, 'y', -1);
   y += 26;
-  const y1 = y, y2 = y + 30, y3 = y + 58;
-  avec(1, () => bouton('REPRENDRE', x, y1, w, 22, 'or', () => { G.scene = 'jeu'; }, 1, true));
-  avec(2, () => bouton('SON : ' + (SFX.actif ? 'OUI' : 'NON'), x, y2, w, 20, 'sombre', basculerSon));
-  avec(3, () => bouton('ABANDONNER', x, y3, w, 20, 'sombre', () => terminer(false)));
-  y += 92;
+  const y1 = y, y2 = y + 30, y3 = y + 56, wd = Math.floor((w - 4) / 2);
+  avec(1, () => bouton(L('REPRENDRE', 'RESUME'), x, y1, w, 22, 'or', () => { G.scene = 'jeu'; }, 1, true));
+  avec(2, () => { bouton(libelleSon(), x, y2, wd, 20, 'sombre', basculerSon); bouton(L('FRANÇAIS', 'ENGLISH'), x + w - wd, y2, wd, 20, 'sombre', basculerLangue); });
+  avec(3, () => bouton(p.tuto ? L('PASSER LE TUTO', 'SKIP TUTORIAL') : L('ABANDONNER', 'GIVE UP'), x, y3, w, 20, 'sombre', () => p.tuto ? finTuto() : terminer(false)));
+  y += 90;
   const ids = Object.keys(p.dons), y4 = y;
   avec(4, () => {
-    texte(ctx, ids.length ? 'TES DONS' : 'AUCUN DON POUR L\'INSTANT', LW / 2, y4, '#b9b2d6', 1, 'c');
+    texte(ctx, ids.length ? L('TES DONS', 'YOUR SKILLS') : L('AUCUN DON POUR L\'INSTANT', 'NO SKILLS YET'), LW / 2, y4, '#b9b2d6', 1, 'c');
     const par = Math.max(1, Math.floor((LW - 10) / 30));
     ids.forEach((id, i) => {
       const cx = Math.floor((LW - Math.min(ids.length, par) * 30) / 2) + (i % par) * 30, cy = y4 + 12 + Math.floor(i / par) * 32;
@@ -1070,18 +1161,18 @@ function dessinerFin() {
   const f = G.fin;
   voile(Math.min(0.86, G.sceneT * 3));
   let y = ST + 50;
-  const titre = f.victoire ? 'VICTOIRE !' : 'TU ES TOMBÉ';
+  const titre = f.victoire ? L('VICTOIRE !', 'VICTORY!') : L('TU ES TOMBÉ', 'YOU FELL');
   avec(0, () => texte(ctx, titre, LW / 2, y + flotte(2, 2), f.victoire ? '#e3b44c' : '#ff5a5a', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
   y += 26;
   const lignes = f.victoire
-    ? ['LA NUIT EST VAINCUE... POUR CETTE FOIS.']
-    : ['CHAPITRE ' + (f.ch + 1) + ' · ' + (f.salle === SALLES - 1 ? 'BOSS' : 'SALLE ' + (f.salle + 1))];
-  lignes.push('NIVEAU ' + f.niveau, 'ENNEMIS VAINCUS : ' + f.tues, 'ÂMES GAGNÉES : ' + f.ames);
+    ? [L('LA NUIT EST VAINCUE... POUR CETTE FOIS.', 'THE NIGHT IS BEATEN... FOR NOW.')]
+    : [L('CHAPITRE ', 'CHAPTER ') + (f.ch + 1) + ' · ' + (f.salle === SALLES - 1 ? 'BOSS' : L('SALLE ', 'ROOM ') + (f.salle + 1))];
+  lignes.push(L('NIVEAU ', 'LEVEL ') + f.niveau, L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames);
   lignes.forEach((l, i) => { const yl = y; avec(i + 1, () => texte(ctx, l, LW / 2, yl, '#f2eefc', 1, 'c')); y += 12; });
   y += 14;
   const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2), yb1 = y, yb2 = y + 32;
-  avec(6, () => bouton('REJOUER', x, yb1, w, 24, 'or', () => nouvellePartie(), 1, true));
-  avec(7, () => bouton('ACCUEIL', x, yb2, w, 20, 'sombre', () => { G.scene = 'accueil'; G.grille = null; }));
+  avec(6, () => bouton(L('REJOUER', 'PLAY AGAIN'), x, yb1, w, 24, 'or', () => nouvellePartie(), 1, true));
+  avec(7, () => bouton(L('ACCUEIL', 'HOME'), x, yb2, w, 20, 'sombre', () => { G.scene = 'accueil'; G.grille = null; }));
 }
 
 function dessinerAccueil() {
@@ -1115,7 +1206,7 @@ function dessinerAccueil() {
     cx += glyphe(ch).w * sc + ecart;
   });
   ctx.restore();
-  avec(1, () => texte(ctx, 'LA NUIT NE FINIT JAMAIS', LW / 2, ST + 52, '#ffb1a3', 1, 'c'), t0);
+  avec(1, () => texte(ctx, L('LA NUIT NE FINIT JAMAIS', 'THE NIGHT NEVER ENDS'), LW / 2, ST + 52, '#ffb1a3', 1, 'c'), t0);
   const sol = Math.floor(LH * 0.6) + 6;
   avec(2, () => {
     const saut = Math.sin(G.t * 2) * 2;
@@ -1125,19 +1216,21 @@ function dessinerAccueil() {
   const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2);
   let y = sol + 14;
   const m = sauve.meilleur;
-  const meilleur = m < 0 ? 'AUCUNE PARTIE POUR L\'INSTANT' : 'MEILLEUR : CHAP. ' + (Math.floor(m / SALLES) + 1) + ' · ' + (m % SALLES === SALLES - 1 ? 'BOSS' : 'SALLE ' + (m % SALLES + 1));
+  const meilleur = m < 0 ? L('AUCUNE PARTIE POUR L\'INSTANT', 'NO RUN YET') : L('MEILLEUR : CHAP. ', 'BEST: CH. ') + (Math.floor(m / SALLES) + 1) + ' · ' + (m % SALLES === SALLES - 1 ? 'BOSS' : L('SALLE ', 'ROOM ') + (m % SALLES + 1));
   const ym = y;
   avec(3, () => texte(ctx, meilleur, LW / 2, ym, '#7fb4ff', 1, 'c'), t0);
   y += 11;
   const ya = y;
-  avec(4, () => texte(ctx, 'ÂMES : ' + sauve.ames, LW / 2, ya, '#b9b2d6', 1, 'c'), t0);
-  y = Math.max(y + 14, LH - SB - 78);
-  const yj = y + flotte(3, 1), ys = y + 36;
-  avec(5, () => bouton('JOUER', x, yj, w, 28, 'or', () => { SFX.jouer('choix'); nouvellePartie(); }, 2, true), t0);
-  avec(6, () => bouton('SON : ' + (SFX.actif ? 'OUI' : 'NON'), x + 20, ys, w - 40, 18, 'sombre', basculerSon), t0);
-  avec(7, () => texte(ctx, 'SANS PUB · SANS ÉNERGIE', LW / 2, LH - SB - 12, '#6b6798', 1, 'c', null), t0);
+  avec(4, () => texte(ctx, L('ÂMES : ', 'SOULS: ') + sauve.ames, LW / 2, ya, '#b9b2d6', 1, 'c'), t0);
+  y = Math.max(y + 14, LH - SB - 104);
+  const yj = y + flotte(3, 1), ys = y + 36, yt = y + 60, wd = Math.floor((w - 4) / 2);
+  avec(5, () => bouton(L('JOUER', 'PLAY'), x, yj, w, 28, 'or', () => { SFX.jouer('choix'); if (sauve.tuto) nouvellePartie(); else lancerTuto(); }, 2, true), t0);
+  avec(6, () => { bouton(libelleSon(), x, ys, wd, 18, 'sombre', basculerSon); bouton(L('FRANÇAIS', 'ENGLISH'), x + w - wd, ys, wd, 18, 'sombre', basculerLangue); }, t0);
+  avec(7, () => bouton(L('COMMENT JOUER ?', 'HOW TO PLAY?'), x + 16, yt, w - 32, 16, 'sombre', lancerTuto), t0);
+  avec(8, () => texte(ctx, L('SANS PUB · SANS ÉNERGIE', 'NO ADS · NO ENERGY'), LW / 2, LH - SB - 12, '#6b6798', 1, 'c', null), t0);
 }
 
+function libelleSon() { return L('SON : ', 'SOUND: ') + (SFX.actif ? L('OUI', 'ON') : L('NON', 'OFF')); }
 function basculerSon() {
   sauve.son = !SFX.actif; sauver();
   SFX.regler(sauve.son);
@@ -1151,6 +1244,7 @@ function dessiner() {
     dessinerMonde();
     dessinerHud();
     dessinerBanniere();
+    dessinerTuto();
     dessinerJoystick();
     if (G.scene === 'don') { G.ui = []; dessinerDon(); }
     else if (G.scene === 'pause') { G.ui = []; dessinerPause(); }
@@ -1202,7 +1296,7 @@ window.addEventListener('keydown', e => {
   inp.touches[e.code] = true;
   if (e.code === 'Escape' && G.scene === 'jeu') { G.scene = 'pause'; return; }
   if (e.code === 'Escape' && G.scene === 'pause') { G.scene = 'jeu'; return; }
-  if ((e.code === 'Enter' || e.code === 'Space') && G.scene === 'accueil') nouvellePartie();
+  if ((e.code === 'Enter' || e.code === 'Space') && G.scene === 'accueil') { if (sauve.tuto) nouvellePartie(); else lancerTuto(); }
   if (G.scene === 'don' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { const d = G.offres[+e.code.slice(5) - 1]; if (d) choisirDon(d); }
 });
 window.addEventListener('keyup', e => { inp.touches[e.code] = false; });
@@ -1218,10 +1312,19 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('resize', redimensionner);
 
 // ------------------------------------------------------------------ boucle
-let tPrec = performance.now(), dimPrec = '';
+let tPrec = performance.now(), dimPrec = '', dimN = 0;
+function cleDim() {
+  const z = getComputedStyle(document.getElementById('zone')), zs = window.zoneSure || {};
+  return window.innerWidth + 'x' + window.innerHeight + '@' + window.devicePixelRatio + '|' + z.paddingTop + '|' + z.paddingBottom + '|' + zs.top + '|' + zs.bottom;
+}
+window.majZoneSure = () => { dimPrec = ''; };
 function boucle(t) {
-  const dim = window.innerWidth + 'x' + window.innerHeight + '@' + window.devicePixelRatio;
-  if (dim !== dimPrec) { dimPrec = dim; redimensionner(); }
+  // l'iPhone donne parfois les marges de l'encoche après le démarrage : on revérifie souvent
+  if (dimN-- <= 0 || !dimPrec) {
+    dimN = 20;
+    const dim = cleDim();
+    if (dim !== dimPrec) { dimPrec = dim; redimensionner(); }
+  }
   const dt = Math.min(0.033, Math.max(0, (t - tPrec) / 1000));
   tPrec = t;
   G.t += dt;

@@ -225,6 +225,7 @@ function chargerSprites() {
   SP.osC = creerSprite(D.os, P.osC);
   SP.ame = creerSprite(D.ame, P.ame);
   SP.crane = creerSprite(D.crane, P.crane);
+  SP.crane3 = creerSprite(D.crane, P.crane, 3);
   SP.lame = creerSprite(D.lame, P.lame);
   SP.coeur = creerSprite(['.rr.rr.', 'rWrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], { r: '#e0303f', W: '#ffd0d0' });
   SP.orbeRouge = creerDisque(2.6, '#ff3b3b');
