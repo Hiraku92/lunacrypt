@@ -1,0 +1,56 @@
+import UIKit
+import WebKit
+
+// Sanglune : le jeu (dossier « jeu », HTML5) affiché en plein écran dans une vue web, sans connexion.
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let fenetre = UIWindow(frame: UIScreen.main.bounds)
+        fenetre.backgroundColor = JeuViewController.fond
+        fenetre.rootViewController = JeuViewController()
+        fenetre.makeKeyAndVisible()
+        window = fenetre
+        return true
+    }
+}
+
+final class JeuViewController: UIViewController, WKNavigationDelegate {
+    static let fond = UIColor(red: 7 / 255, green: 5 / 255, blue: 12 / 255, alpha: 1)
+    private var web: WKWebView!
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
+
+    override func loadView() {
+        let conf = WKWebViewConfiguration()
+        conf.allowsInlineMediaPlayback = true
+        conf.mediaTypesRequiringUserActionForPlayback = []
+        conf.websiteDataStore = .default()
+        web = WKWebView(frame: .zero, configuration: conf)
+        web.isOpaque = false
+        web.backgroundColor = Self.fond
+        web.scrollView.backgroundColor = Self.fond
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.bounces = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.allowsLinkPreview = false
+        web.navigationDelegate = self
+        view = web
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        guard let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "jeu") else { return }
+        web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+    }
+
+    // Si le moteur web s'arrête (mémoire), on recharge le jeu au lieu d'afficher un écran noir.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+}
