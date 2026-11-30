@@ -14,7 +14,7 @@ let LW = 160, LH = 340, SC = 1, OX = 0, OY = 0, ST = 0, SB = 0;
 
 const SALLES = 6; // 5 salles + le boss, par chapitre
 const CLE = 'lunacrypt-v1';
-let sauve = { meilleur: -1, ames: 0, parties: 0, son: true, langue: null, tuto: null };
+let sauve = { meilleur: -1, ames: 0, parties: 0, son: true, langue: null, tuto: null, talents: {} };
 // reprend la sauvegarde de l'ancien nom (Sanglune) si elle existe
 try { const s = JSON.parse(localStorage.getItem(CLE) || localStorage.getItem('sanglune-v1')); if (s) sauve = Object.assign(sauve, s); } catch (e) { /* stockage indisponible */ }
 function sauver() { try { localStorage.setItem(CLE, JSON.stringify(sauve)); } catch (e) { /* rien */ } }
@@ -79,6 +79,30 @@ function redimensionner() {
   if (G.grille) G.lumieres = construireDecor(decorCnv, G.partie.ch, G.grille, G.graine, OX, OY, LW, LH);
 }
 
+// ------------------------------------------------------------------ talents (achetés avec les âmes, gardés pour toujours)
+const TALENTS = [
+  { id: 'vigueur', icone: 'vitalite', nom: 'VIGUEUR', nomEn: 'VIGOR', max: 5, base: 40, fr: n => '+' + n * 8 + ' % DE VIE MAXIMALE', en: n => '+' + n * 8 + ' % MAX LIFE' },
+  { id: 'tranchant', icone: 'force', nom: 'TRANCHANT', nomEn: 'SHARPNESS', max: 5, base: 50, fr: n => '+' + n * 6 + ' % DE DÉGÂTS', en: n => '+' + n * 6 + ' % DAMAGE' },
+  { id: 'agilite', icone: 'cadence', nom: 'AGILITÉ', nomEn: 'AGILITY', max: 5, base: 50, fr: n => '+' + n * 5 + ' % DE VITESSE D\'ATTAQUE', en: n => '+' + n * 5 + ' % ATTACK SPEED' },
+  { id: 'armure', icone: 'armure', nom: 'ARMURE', nomEn: 'ARMOR', max: 5, base: 45, fr: n => '-' + n * 4 + ' % DE DÉGÂTS SUBIS', en: n => '-' + n * 4 + ' % DAMAGE TAKEN' },
+  { id: 'recolte', icone: 'recolte', nom: 'RÉCOLTE', nomEn: 'HARVEST', max: 5, base: 60, fr: n => '+' + n * 10 + ' % D\'ÂMES GARDÉES', en: n => '+' + n * 10 + ' % SOULS KEPT' },
+  { id: 'relance', icone: 'relance', nom: 'FORTUNE', nomEn: 'FORTUNE', max: 3, base: 120, fr: n => '+' + n + ' RELANCE' + (n > 1 ? 'S' : '') + ' DE DONS', en: n => '+' + n + ' SKILL REROLL' + (n > 1 ? 'S' : '') },
+  { id: 'premier', icone: 'premier', nom: 'GRIMOIRE', nomEn: 'GRIMOIRE', max: 1, base: 250, fr: () => 'UN DON DÈS LE DÉPART', en: () => 'A SKILL RIGHT AT THE START' },
+];
+function nivTalent(id) { return (sauve.talents && sauve.talents[id]) || 0; }
+function coutTalent(t) { return t.base * (nivTalent(t.id) + 1); }
+function talentAchetable() { return TALENTS.some(t => nivTalent(t.id) < t.max && sauve.ames >= coutTalent(t)); }
+function acheterTalent(t) {
+  const n = nivTalent(t.id);
+  if (n >= t.max) return;
+  const c = coutTalent(t);
+  if (sauve.ames < c) { G.refus = { id: t.id, t: G.t }; return; }
+  sauve.ames -= c;
+  sauve.talents[t.id] = n + 1; sauver();
+  G.achat = { id: t.id, t: G.t };
+  SFX.jouer(n + 1 >= t.max ? 'niveau' : 'choix');
+}
+
 // ------------------------------------------------------------------ dons
 const RARETES = [{ nom: 'COMMUN', nomEn: 'COMMON', col: '#b9b2d6', poids: 6 }, { nom: 'RARE', nomEn: 'RARE', col: '#7fb4ff', poids: 3 }, { nom: 'ÉPIQUE', nomEn: 'EPIC', col: '#e06aff', poids: 1.4 }];
 const DONS = [
@@ -120,14 +144,21 @@ function nomBoss(i) { return L(CHAPITRES[i].nomBoss, CHAPITRES[i].nomBossEn); }
 function nouvellePartie(tuto = false) {
   G.partie = { ch: 0, salle: 0, niveau: 1, xp: 0, ames: 0, tues: 0, relances: 1, dons: {}, enAttente: 0, tuto };
   G.tuto = tuto ? { etape: 0, t: 0, dist: 0 } : null;
+  // talents achetés (pas pendant le tutoriel)
+  const nt = id => (tuto ? 0 : nivTalent(id));
+  const pv = Math.round(150 * (1 + 0.08 * nt('vigueur')));
+  G.partie.relances += nt('relance');
+  G.partie.recolte = 0.1 * nt('recolte');
   G.heros = {
-    x: ARW / 2, y: ARH - 18, r: 4, pv: 150, pvMax: 150, vit: 82, cd: 0.3, face: 1, inv: 0, marche: 0, bouge: false,
-    s: { degats: 14, cadence: 1.6, multi: 1, eventail: 0, arriere: 0, rebond: 0, percant: false, crit: 0.05, vol: 0, orbes: 0 },
+    x: ARW / 2, y: ARH - 18, r: 4, pv, pvMax: pv, vit: 82, cd: 0.3, face: 1, inv: 0, marche: 0, bouge: false,
+    s: { degats: 14 * (1 + 0.06 * nt('tranchant')), cadence: 1.6 * (1 + 0.05 * nt('agilite')), multi: 1, eventail: 0, arriere: 0, rebond: 0, percant: false, crit: 0.05, vol: 0, orbes: 0, armure: 1 - 0.04 * nt('armure') },
   };
   if (!tuto) { sauve.parties++; sauver(); }
   G.scene = 'jeu';
   G.voile = 1;
+  G.donDepart = false;
   entrerSalle(true);
+  if (nt('premier')) { G.partie.enAttente = 1; G.donDepart = true; G.voile = 0; ouvrirDon(); }
 }
 
 function entrerSalle(debutChap) {
@@ -166,8 +197,9 @@ function salleSuivante() {
 
 function terminer(victoire) {
   const p = G.partie;
-  sauve.ames += p.ames; sauver();
-  G.fin = { victoire, ch: p.ch, salle: p.salle, niveau: p.niveau, tues: p.tues, ames: p.ames };
+  const bonus = Math.round(p.ames * (p.recolte || 0));
+  sauve.ames += p.ames + bonus; sauver();
+  G.fin = { victoire, ch: p.ch, salle: p.salle, niveau: p.niveau, tues: p.tues, ames: p.ames, bonus };
   G.scene = 'fin';
   G.voile = 0; G.versSuivante = false; // sinon l'écran restait noir après le dernier boss
   SFX.jouer(victoire ? 'victoire' : 'mortJoueur');
@@ -331,6 +363,7 @@ function tuer(e) {
 function blesserHeros(d) {
   const h = G.heros;
   if (h.inv > 0 || G.scene !== 'jeu') return;
+  d = Math.max(1, Math.round(d * (h.s.armure || 1)));
   h.pv -= d; h.inv = 0.8; G.secousse = 0.22;
   SFX.jouer('blesse');
   G.nombres.push({ x: h.x, y: h.y - 24, t: 0.7, txt: '-' + d, col: '#ff5a5a' });
@@ -748,7 +781,7 @@ function choisirDon(d) {
   p.enAttente--;
   SFX.jouer(d.id === 'soin' ? 'soin' : 'choix');
   if (p.enAttente > 0) { tirerOffres(); setTimeout(() => SFX.jouer('niveau'), 200); }
-  else G.scene = 'jeu';
+  else { G.scene = 'jeu'; G.donDepart = false; }
 }
 
 // ------------------------------------------------------------------ dessin
@@ -1111,7 +1144,7 @@ function dessinerDon() {
   const yCentre = Math.round((LH - total) / 2 + 17), yBas = LH - SB - 14 - total;
   let y = Math.max(ST + 64, Math.round(yCentre * 0.45 + yBas * 0.55));
   const yt = y - 34;
-  avec(0, () => texte(ctx, L('NIVEAU ', 'LEVEL ') + p.niveau, LW / 2, yt + flotte(2.5, 1.5), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
+  avec(0, () => texte(ctx, G.donDepart ? L('GRIMOIRE', 'GRIMOIRE') : L('NIVEAU ', 'LEVEL ') + p.niveau, LW / 2, yt + flotte(2.5, 1.5), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
   avec(1, () => texte(ctx, L('CHOISIS UN DON', 'CHOOSE A SKILL'), LW / 2, yt + 20, '#f2eefc', 1, 'c'), G.sceneT);
   cartes.forEach(({ d, lignes, h }, i) => {
     const R = RARETES[d.rare];
@@ -1135,7 +1168,7 @@ function dessinerDon() {
   y += 4;
   const yr = y;
   avec(5, () => {
-    if (p.relances > 0) bouton(L('RELANCER (' + p.relances + ' GRATUITE)', 'REROLL (' + p.relances + ' FREE)'), x + 10, yr, w - 20, 18, 'sombre', () => { p.relances--; tirerOffres(); });
+    if (p.relances > 0) bouton(L('RELANCER (' + p.relances + (p.relances > 1 ? ' GRATUITES)' : ' GRATUITE)'), 'REROLL (' + p.relances + ' FREE)'), x + 10, yr, w - 20, 18, 'sombre', () => { p.relances--; tirerOffres(); });
     else texte(ctx, L('PLUS DE RELANCE POUR CETTE PARTIE', 'NO REROLL LEFT THIS RUN'), LW / 2, yr + 5, '#6b6798', 1, 'c', null);
   }, t0);
 }
@@ -1176,7 +1209,7 @@ function dessinerFin() {
   const lignes = f.victoire
     ? [L('LA NUIT EST VAINCUE... POUR CETTE FOIS.', 'THE NIGHT IS BEATEN... FOR NOW.')]
     : [L('CHAPITRE ', 'CHAPTER ') + (f.ch + 1) + ' · ' + (f.salle === SALLES - 1 ? 'BOSS' : L('SALLE ', 'ROOM ') + (f.salle + 1))];
-  lignes.push(L('NIVEAU ', 'LEVEL ') + f.niveau, L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames);
+  lignes.push(L('NIVEAU ', 'LEVEL ') + f.niveau, L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames + (f.bonus ? ' +' + f.bonus : ''));
   lignes.forEach((l, i) => { const yl = y; avec(i + 1, () => texte(ctx, l, LW / 2, yl, '#f2eefc', 1, 'c')); y += 12; });
   y += 14;
   const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2), yb1 = y, yb2 = y + 32;
@@ -1234,7 +1267,11 @@ function dessinerAccueil() {
   y = Math.max(y + 14, LH - SB - 84);
   const yj = y + flotte(3, 1), ys = y + 36, yt = y + 60;
   avec(5, () => bouton(L('JOUER', 'PLAY'), x, yj, w, 28, 'or', () => { SFX.jouer('choix'); if (sauve.tuto) nouvellePartie(); else lancerTuto(); }, 2, true), t0);
-  avec(6, () => bouton(L('RÉGLAGES', 'SETTINGS'), x + 10, ys, w - 20, 18, 'sombre', () => ouvrirReglages('accueil')), t0);
+  const wd = Math.floor((w - 4) / 2);
+  avec(6, () => {
+    bouton('TALENTS', x, ys, wd, 18, 'sombre', () => { G.scene = 'talents'; }, 1, talentAchetable());
+    bouton(L('RÉGLAGES', 'SETTINGS'), x + w - wd, ys, wd, 18, 'sombre', () => ouvrirReglages('accueil'));
+  }, t0);
   avec(7, () => bouton(L('COMMENT JOUER ?', 'HOW TO PLAY?'), x + 10, yt, w - 20, 18, 'sombre', lancerTuto), t0);
 }
 
@@ -1265,6 +1302,57 @@ function dessinerReglages() {
   avec(3, () => bouton(L('RETOUR', 'BACK'), x + 10, yr, w - 20, 20, 'sombre', () => { G.scene = G.retourReglages; }));
 }
 
+// ------------------------------------------------------------------ écran des talents
+function dessinerTalents() {
+  ctx.drawImage(accueilCnv, 0, 0);
+  voile(Math.min(0.86, 0.5 + G.sceneT * 3));
+  const w = Math.min(LW - 10, 152), x = Math.floor((LW - w) / 2);
+  // en-tête : retour, titre, réserve d'âmes
+  avec(0, () => {
+    const bas = appuye('retourTalents');
+    panneau(4, ST + 4 + (bas ? 1 : 0), 18, 16, bas ? '#ffffff' : '#3b3358', '#14101f');
+    ctx.fillStyle = '#f2eefc';
+    for (let k = 0; k < 4; k++) ctx.fillRect(9 + k, ST + 12 - k + (bas ? 1 : 0), 1, 1 + k * 2);
+    ctx.fillRect(13, ST + 11 + (bas ? 1 : 0), 5, 2);
+    texte(ctx, 'TALENTS', LW / 2, ST + 6 + flotte(2, 1), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a');
+  }, G.sceneT, 'y', -1);
+  G.ui.push({ x: 0, y: 0, w: 28, h: ST + 26, fn: () => { G.scene = 'accueil'; }, cle: 'retourTalents' });
+  const saut = G.achat && G.t - G.achat.t < 0.3 ? -Math.round(Math.sin((G.t - G.achat.t) / 0.3 * Math.PI) * 2) : 0;
+  const ws = largeurTexte(String(sauve.ames));
+  texte(ctx, String(sauve.ames), x + w / 2 + 6, ST + 28 + saut, '#bfe0ff', 1, 'c');
+  ctx.drawImage(SP.ame.n, Math.round(x + w / 2 + 6 - ws / 2 - 6), ST + 30 + saut);
+  const hc = 32, gap = 3, total = TALENTS.length * (hc + gap);
+  let y = Math.max(ST + 40, LH - SB - 10 - total);
+  TALENTS.forEach((t, i) => {
+    const n = nivTalent(t.id), cout = coutTalent(t), max = n >= t.max, ok = !max && sauve.ames >= cout;
+    const cle = 'talent' + i, bas = appuye(cle), yy = y + (bas ? 1 : 0);
+    const brille = G.achat && G.achat.id === t.id && G.t - G.achat.t < 0.4;
+    const refuse = G.refus && G.refus.id === t.id && G.t - G.refus.t < 0.5;
+    avec(i + 1, () => {
+      const bord = brille || bas ? '#ffffff' : (max ? '#e3b44c' : (ok ? '#7fb4ff' : '#3b3358'));
+      panneau(x, yy, w, hc, bord, brille ? '#3a2a14' : (bas ? '#231a36' : '#14101f'));
+      ctx.fillStyle = '#07050c'; ctx.fillRect(x + 3, yy + 3, 26, 26);
+      const ic = SP.icones[t.icone];
+      ctx.drawImage(ic.n, Math.round(x + 16 - ic.w / 2), Math.round(yy + 16 - ic.h / 2) + (brille ? -1 : 0));
+      const nom = L(t.nom, t.nomEn);
+      texte(ctx, nom, x + 33, yy + 4, '#ffffff', 1);
+      texte(ctx, n + '/' + t.max, x + 37 + largeurTexte(nom), yy + 4, max ? '#e3b44c' : '#6b6798', 1, 'g', null);
+      // prix (ou MAX) à droite
+      if (max) texte(ctx, 'MAX', x + w - 5, yy + 4, '#e3b44c', 1, 'd');
+      else {
+        const dx = refuse ? Math.round(Math.sin((G.t - G.refus.t) * 40) * 2) : 0;
+        const col = refuse ? '#ff5a5a' : (ok ? '#bfe0ff' : '#6b6798');
+        texte(ctx, String(cout), x + w - 5 + dx, yy + 4, col, 1, 'd');
+        ctx.drawImage(SP.ame.n, x + w - 10 - largeurTexte(String(cout)) + dx, yy + 6);
+      }
+      const effet = L(t.fr(Math.min(t.max, n + 1)), t.en(Math.min(t.max, n + 1)));
+      couper(effet, w - 38).slice(0, 2).forEach((l, k) => texte(ctx, l, x + 33, yy + 14 + k * 8, max ? '#b9b2d6' : '#c9c3e0', 1, 'g', null));
+    }, G.sceneT, 'x', i % 2 ? -1 : 1);
+    G.ui.push({ x, y, w, h: hc, fn: () => acheterTalent(t), cle });
+    y += hc + gap;
+  });
+}
+
 // ------------------------------------------------------------------ victoire : le jour se lève
 function dessinerVictoire() {
   const f = G.fin, t = G.sceneT;
@@ -1292,7 +1380,7 @@ function dessinerVictoire() {
   y += 16;
   const yo = y;
   y = sol + 10;
-  const lignes = [L('NIVEAU ', 'LEVEL ') + f.niveau, L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames];
+  const lignes = [L('NIVEAU ', 'LEVEL ') + f.niveau, L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames + (f.bonus ? ' +' + f.bonus : '')];
   lignes.forEach((l, i) => { const yl = y; avec(i + 3, () => texte(ctx, l, LW / 2, yl, '#f2eefc', 1, 'c'), t - 1); y += 11; });
   avec(6, () => {
     const msg = couper(L('OSCAR : JE SAVAIS QUE TU Y ARRIVERAIS. ENFIN... PRESQUE.', 'OSCAR: I KNEW YOU COULD DO IT. WELL... ALMOST.'), LW - 20);
@@ -1315,6 +1403,7 @@ function dessiner() {
   ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, LW, LH);
   if (G.scene === 'accueil') dessinerAccueil();
   else if (G.scene === 'reglages' && G.retourReglages === 'accueil') dessinerReglages();
+  else if (G.scene === 'talents') dessinerTalents();
   else if (G.scene === 'fin' && G.fin && G.fin.victoire) dessinerVictoire();
   else {
     dessinerMonde();
@@ -1374,6 +1463,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && G.scene === 'jeu') { G.scene = 'pause'; return; }
   if (e.code === 'Escape' && G.scene === 'pause') { G.scene = 'jeu'; return; }
   if (e.code === 'Escape' && G.scene === 'reglages') { G.scene = G.retourReglages; return; }
+  if (e.code === 'Escape' && G.scene === 'talents') { G.scene = 'accueil'; return; }
   if ((e.code === 'Enter' || e.code === 'Space') && G.scene === 'accueil') { if (sauve.tuto) nouvellePartie(); else lancerTuto(); }
   if (G.scene === 'don' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { const d = G.offres[+e.code.slice(5) - 1]; if (d) choisirDon(d); }
 });

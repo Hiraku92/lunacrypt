@@ -167,6 +167,10 @@ const ICONES = {
   critique: [['.....y.....', '..y..y..y..', '...y.y.y...', '....yYy....', 'yyyyYYYyyyy', '....yYy....', '...y.y.y...', '..y..y..y..', '.....y.....'], { y: '#ffd27a', Y: '#ffffff' }],
   vitalite: [['.rr...rr.', 'rRrr.rrrr', 'rRrrrrrrr', 'rrrrrrrrr', '.rrrrrrr.', '..rrrrr..', '...rrr...', '....r....'], { r: '#c0202f', R: '#ff8a8a' }],
   soin: [['.rr...rr.', 'rrrr.rrrr', 'rrrrwrrrr', 'rrrwwwrrr', '.rrrwrrr.', '..rrrrr..', '...rrr...', '....r....'], { r: '#c0202f', w: '#ffffff' }],
+  armure: [['sssssssss', 'sWWWrWWWs', 'sWWWrWWWs', 'srrrrrrrs', 'sWWWrWWWs', '.sWWrWWs.', '..sWrWs..', '...sss...', '....s....'], { s: '#e3b44c', W: '#c5ccd8', r: '#c0202f' }],
+  recolte: [['....b....', '...bb....', '...bbb...', '..bbBbb..', '.bbBBBbb.', '.bBBwBBb.', 'bbBwwwBbb', 'bBBwwwBBb', '.bBBwBBb.', '..bbbbb..'], { b: '#3a6aff', B: '#7fb4ff', w: '#ffffff' }],
+  relance: [['.ddddddd.', 'dwwwwwwwd', 'dwkwwwkwd', 'dwwwwwwwd', 'dwwwkwwwd', 'dwwwwwwwd', 'dwkwwwkwd', 'dwwwwwwwd', '.ddddddd.'], { d: '#6b6798', w: '#f2eefc', k: '#07050c' }],
+  premier: [['.pppppppp.', 'pPPPPPPPPp', 'pPPPyPPPPp', 'pPPyyyPPPp', 'pPyyyyyPPp', 'pPPyyyPPPp', 'pPPyPyPPPp', 'pPPPPPPPPp', 'pggggggggp', '.pppppppp.'], { p: '#5a0f1a', P: '#8e1b2a', y: '#ffd27a', g: '#e9e2c8' }],
   pause: [['kk.kk', 'kk.kk', 'kk.kk', 'kk.kk', 'kk.kk', 'kk.kk'], { k: '#f2eefc' }],
 };
 
