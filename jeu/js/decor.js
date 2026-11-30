@@ -145,7 +145,17 @@ function construireDecor(cnv, chap, grille, graine, OX, OY, LW, LH) {
   const rnd = aleaSeme(graine);
   x.fillStyle = C.plafond; x.fillRect(0, 0, LW, LH);
   const hautMur = OY - MURH;
-  dalles(x, 0, hautMur, LW, LH, C.mur, rnd, 8, 4, true, null, 1);
+  // le mur continue jusqu'en haut de l'écran (derrière l'encoche et le bandeau), assombri vers le haut
+  const debutMur = hautMur - Math.ceil(hautMur / 8) * 8;
+  dalles(x, 0, debutMur, LW, LH, C.mur, rnd, 8, 4, true, null, 1);
+  for (let yy = 0; yy < hautMur; yy += 2) {
+    const k = 1 - yy / Math.max(1, hautMur);
+    x.globalAlpha = 0.25 + 0.5 * k; x.fillStyle = '#07050c'; x.fillRect(0, yy, LW, 2);
+  }
+  x.globalAlpha = 1;
+  // corniche au-dessus du mur de la salle
+  x.fillStyle = '#07050c'; x.fillRect(0, hautMur - 2, LW, 2);
+  x.fillStyle = C.mur.clair; x.fillRect(0, hautMur - 3, LW, 1);
   // assombrir les côtés
   x.fillStyle = '#000'; x.globalAlpha = 0.25;
   x.fillRect(0, OY, OX, LH - OY); x.fillRect(OX + ARW, OY, LW - OX - ARW, LH - OY);
@@ -232,9 +242,11 @@ function construireDecor(cnv, chap, grille, graine, OX, OY, LW, LH) {
 }
 
 // Ciel de l'accueil : lune de sang et château
-function construireAccueil(cnv, LW, LH) {
+function construireAccueil(cnv, LW, LH, aube = false) {
   const x = cnv.getContext('2d');
-  const bandes = ['#07061a', '#0d0a24', '#140d2e', '#1d1036', '#2a1238', '#3a1436', '#4e1832', '#62202e'];
+  const bandes = aube
+    ? ['#2a2450', '#3c2c5e', '#5a3468', '#7e3f6a', '#a8506a', '#d0675e', '#ec8a5a', '#ffb565']
+    : ['#07061a', '#0d0a24', '#140d2e', '#1d1036', '#2a1238', '#3a1436', '#4e1832', '#62202e'];
   const hb = Math.ceil(LH * 0.62 / bandes.length);
   bandes.forEach((c, i) => {
     x.fillStyle = c; x.fillRect(0, i * hb, LW, hb);
@@ -244,13 +256,23 @@ function construireAccueil(cnv, LW, LH) {
     }
   });
   const rnd = aleaSeme(42);
-  for (let k = 0; k < 50; k++) { x.globalAlpha = 0.4 + rnd() * 0.6; x.fillStyle = '#e8e4ff'; x.fillRect(Math.floor(rnd() * LW), Math.floor(rnd() * LH * 0.35), 1, 1); }
+  for (let k = 0; k < 50; k++) { x.globalAlpha = (0.4 + rnd() * 0.6) * (aube ? 0.25 : 1); x.fillStyle = '#e8e4ff'; x.fillRect(Math.floor(rnd() * LW), Math.floor(rnd() * LH * 0.35), 1, 1); }
   x.globalAlpha = 1;
-  const lx = LW * 0.68, ly = LH * 0.2;
-  disquePix(x, lx, ly, 30, '#ff5a4a', 0.06); disquePix(x, lx, ly, 24, '#ff5a4a', 0.1);
-  disquePix(x, lx, ly, 18, '#d8473f'); disquePix(x, lx - 2, ly - 2, 15.5, '#e8584a');
-  for (const [dx, dy, r] of [[-6, -6, 3], [6, 6, 2.5], [3, -8, 1.6], [-8, 6, 1.8]]) disquePix(x, lx + dx, ly + dy, r, '#b83a36');
-  const sil = '#0a0712', sol = Math.floor(LH * 0.6);
+  if (aube) {
+    // soleil levant, en partie caché par le château
+    const sx = LW * 0.5, sy = LH * 0.5;
+    disquePix(x, sx, sy, 46, '#ffe08a', 0.08); disquePix(x, sx, sy, 36, '#ffd27a', 0.12);
+    disquePix(x, sx, sy, 26, '#ffd27a'); disquePix(x, sx - 2, sy - 2, 23, '#fff0b8');
+    x.fillStyle = '#ffe9a8'; x.globalAlpha = 0.5;
+    for (let k = 0; k < 7; k++) { const a = -Math.PI * (0.1 + k * 0.13); for (let r = 32; r < 70; r += 3) x.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r), 1, 1); }
+    x.globalAlpha = 1;
+  } else {
+    const lx = LW * 0.68, ly = LH * 0.2;
+    disquePix(x, lx, ly, 30, '#ff5a4a', 0.06); disquePix(x, lx, ly, 24, '#ff5a4a', 0.1);
+    disquePix(x, lx, ly, 18, '#d8473f'); disquePix(x, lx - 2, ly - 2, 15.5, '#e8584a');
+    for (const [dx, dy, r] of [[-6, -6, 3], [6, 6, 2.5], [3, -8, 1.6], [-8, 6, 1.8]]) disquePix(x, lx + dx, ly + dy, r, '#b83a36');
+  }
+  const sil = aube ? '#1c1226' : '#0a0712', sol = Math.floor(LH * 0.6);
   x.fillStyle = sil;
   for (let i = 0; i < LW; i++) { const h = Math.floor(10 * Math.sin((i + 10) / 26)); x.fillRect(i, sol - 20 + h, 1, LH); }
   const tours = [[0.06, 6, 0.36], [0.17, 9, 0.27], [0.26, 7, 0.33], [0.37, 12, 0.22], [0.48, 8, 0.3], [0.58, 14, 0.18], [0.71, 7, 0.28], [0.8, 10, 0.24], [0.91, 7, 0.34]];
@@ -268,7 +290,7 @@ function construireAccueil(cnv, LW, LH) {
       x.fillStyle = '#ffb347'; x.fillRect(wx, wy, 1, 2); x.fillStyle = '#ffe08a'; x.fillRect(wx, wy, 1, 1);
     }
   }
-  x.fillStyle = '#8a6aa8';
+  x.fillStyle = aube ? '#ffc890' : '#8a6aa8';
   for (const [yy, a] of [[sol - 10, 0.1], [sol - 4, 0.14], [sol + 2, 0.08]]) { x.globalAlpha = a; x.fillRect(0, yy, LW, 3); }
   x.globalAlpha = 1;
   x.fillStyle = '#07050c'; x.fillRect(0, sol + 6, LW, LH);

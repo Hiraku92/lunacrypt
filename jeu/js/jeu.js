@@ -7,6 +7,7 @@ const tampon = document.createElement('canvas');
 const ctx = tampon.getContext('2d');
 const decorCnv = document.createElement('canvas');
 const accueilCnv = document.createElement('canvas');
+const aubeCnv = document.createElement('canvas');
 const noirCnv = document.createElement('canvas');
 let noirCtx = null, noirImg = null, noirV = null;
 let LW = 160, LH = 340, SC = 1, OX = 0, OY = 0, ST = 0, SB = 0;
@@ -58,6 +59,7 @@ function redimensionner() {
   tampon.width = LW; tampon.height = LH;
   decorCnv.width = LW; decorCnv.height = LH;
   accueilCnv.width = LW; accueilCnv.height = LH;
+  aubeCnv.width = LW; aubeCnv.height = LH;
   OX = Math.floor((LW - ARW) / 2);
   if (G.scene === 'accueil' || !G.grille) {
     AH = Math.max(24, Math.min(32, Math.floor((LH - ST - SB - HUDH - MURH - 8) / TUILE)));
@@ -73,6 +75,7 @@ function redimensionner() {
   for (let i = 0; i < gw * gh; i++) { noirImg.data[i * 4] = 2; noirImg.data[i * 4 + 1] = 3; noirImg.data[i * 4 + 2] = 2; }
   noirV = new Float32Array(gw * gh);
   construireAccueil(accueilCnv, LW, LH);
+  construireAccueil(aubeCnv, LW, LH, true);
   if (G.grille) G.lumieres = construireDecor(decorCnv, G.partie.ch, G.grille, G.graine, OX, OY, LW, LH);
 }
 
@@ -166,6 +169,7 @@ function terminer(victoire) {
   sauve.ames += p.ames; sauver();
   G.fin = { victoire, ch: p.ch, salle: p.salle, niveau: p.niveau, tues: p.tues, ames: p.ames };
   G.scene = 'fin';
+  G.voile = 0; G.versSuivante = false; // sinon l'écran restait noir après le dernier boss
   SFX.jouer(victoire ? 'victoire' : 'mortJoueur');
 }
 
@@ -1031,7 +1035,10 @@ function dessinerObscurite() {
 
 function dessinerHud() {
   const p = G.partie, C = CHAPITRES[p.ch], y0 = ST;
-  ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, LW, ST + HUDH - 1);
+  // bandeau translucide : le mur du décor reste visible au-dessus, jusque derrière l'encoche
+  ctx.globalAlpha = 0.55; ctx.fillStyle = '#07050c'; ctx.fillRect(0, ST, LW, HUDH - 1);
+  ctx.globalAlpha = 0.3; ctx.fillRect(0, ST - 2, LW, 2);
+  ctx.globalAlpha = 1;
   ctx.fillStyle = '#1f1830'; ctx.fillRect(0, ST + HUDH - 1, LW, 1);
   panneau(4, y0 + 2, 16, 16);
   ctx.drawImage(SP.iconesP.pause.n, 10, y0 + 7);
@@ -1100,7 +1107,9 @@ function dessinerDon() {
   // les cartes sont posées en bas de l'écran, à portée du pouce
   const cartes = G.offres.map(d => { const lignes = couper(descDon(d), w - 40); return { d, lignes, h: Math.max(44, 27 + lignes.length * 9) }; });
   const total = cartes.reduce((s, c) => s + c.h + 6, 0) + 4 + 18;
-  let y = Math.max(ST + 64, LH - SB - 14 - total);
+  // entre le centre de l'écran et le bas : à portée du pouce sans être collé au bord
+  const yCentre = Math.round((LH - total) / 2 + 17), yBas = LH - SB - 14 - total;
+  let y = Math.max(ST + 64, Math.round(yCentre * 0.45 + yBas * 0.55));
   const yt = y - 34;
   avec(0, () => texte(ctx, L('NIVEAU ', 'LEVEL ') + p.niveau, LW / 2, yt + flotte(2.5, 1.5), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
   avec(1, () => texte(ctx, L('CHOISIS UN DON', 'CHOOSE A SKILL'), LW / 2, yt + 20, '#f2eefc', 1, 'c'), G.sceneT);
@@ -1138,9 +1147,9 @@ function dessinerPause() {
   let y = ST + 40;
   avec(0, () => texte(ctx, L('PAUSE', 'PAUSED'), LW / 2, y + flotte(2, 1.5), '#f2eefc', 2, 'c', '#07050c', '#3b3358'), G.sceneT, 'y', -1);
   y += 26;
-  const y1 = y, y2 = y + 30, y3 = y + 56, wd = Math.floor((w - 4) / 2);
+  const y1 = y, y2 = y + 30, y3 = y + 56;
   avec(1, () => bouton(L('REPRENDRE', 'RESUME'), x, y1, w, 22, 'or', () => { G.scene = 'jeu'; }, 1, true));
-  avec(2, () => { bouton(libelleSon(), x, y2, wd, 20, 'sombre', basculerSon); bouton(L('FRANÇAIS', 'ENGLISH'), x + w - wd, y2, wd, 20, 'sombre', basculerLangue); });
+  avec(2, () => bouton(L('RÉGLAGES', 'SETTINGS'), x, y2, w, 20, 'sombre', () => ouvrirReglages('pause')));
   avec(3, () => bouton(p.tuto ? L('PASSER LE TUTO', 'SKIP TUTORIAL') : L('ABANDONNER', 'GIVE UP'), x, y3, w, 20, 'sombre', () => p.tuto ? finTuto() : terminer(false)));
   y += 90;
   const ids = Object.keys(p.dons), y4 = y;
@@ -1222,12 +1231,77 @@ function dessinerAccueil() {
   y += 11;
   const ya = y;
   avec(4, () => texte(ctx, L('ÂMES : ', 'SOULS: ') + sauve.ames, LW / 2, ya, '#b9b2d6', 1, 'c'), t0);
-  y = Math.max(y + 14, LH - SB - 104);
-  const yj = y + flotte(3, 1), ys = y + 36, yt = y + 60, wd = Math.floor((w - 4) / 2);
+  y = Math.max(y + 14, LH - SB - 84);
+  const yj = y + flotte(3, 1), ys = y + 36, yt = y + 60;
   avec(5, () => bouton(L('JOUER', 'PLAY'), x, yj, w, 28, 'or', () => { SFX.jouer('choix'); if (sauve.tuto) nouvellePartie(); else lancerTuto(); }, 2, true), t0);
-  avec(6, () => { bouton(libelleSon(), x, ys, wd, 18, 'sombre', basculerSon); bouton(L('FRANÇAIS', 'ENGLISH'), x + w - wd, ys, wd, 18, 'sombre', basculerLangue); }, t0);
-  avec(7, () => bouton(L('COMMENT JOUER ?', 'HOW TO PLAY?'), x + 16, yt, w - 32, 16, 'sombre', lancerTuto), t0);
-  avec(8, () => texte(ctx, L('SANS PUB · SANS ÉNERGIE', 'NO ADS · NO ENERGY'), LW / 2, LH - SB - 12, '#6b6798', 1, 'c', null), t0);
+  avec(6, () => bouton(L('RÉGLAGES', 'SETTINGS'), x + 10, ys, w - 20, 18, 'sombre', () => ouvrirReglages('accueil')), t0);
+  avec(7, () => bouton(L('COMMENT JOUER ?', 'HOW TO PLAY?'), x + 10, yt, w - 20, 18, 'sombre', lancerTuto), t0);
+}
+
+// ------------------------------------------------------------------ réglages
+function ouvrirReglages(retour) { G.retourReglages = retour; G.scene = 'reglages'; inp.actif = false; }
+function dessinerReglages() {
+  if (G.retourReglages === 'accueil') ctx.drawImage(accueilCnv, 0, 0);
+  voile(Math.min(0.85, 0.5 + G.sceneT * 3));
+  const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2), wd = Math.floor((w - 4) / 2);
+  let y = Math.max(ST + 40, Math.floor(LH * 0.28));
+  avec(0, () => texte(ctx, L('RÉGLAGES', 'SETTINGS'), LW / 2, y + flotte(2, 1.5), '#f2eefc', 2, 'c', '#07050c', '#3b3358'), G.sceneT, 'y', -1);
+  y += 30;
+  const ys = y;
+  avec(1, () => {
+    texte(ctx, L('SON', 'SOUND'), LW / 2, ys, '#b9b2d6', 1, 'c');
+    bouton(L('OUI', 'ON'), x, ys + 11, wd, 20, SFX.actif ? 'or' : 'sombre', () => { if (!SFX.actif) basculerSon(); });
+    bouton(L('NON', 'OFF'), x + w - wd, ys + 11, wd, 20, SFX.actif ? 'sombre' : 'or', () => { if (SFX.actif) basculerSon(); });
+  });
+  y += 44;
+  const yl = y;
+  avec(2, () => {
+    texte(ctx, L('LANGUE', 'LANGUAGE'), LW / 2, yl, '#b9b2d6', 1, 'c');
+    bouton('FRANÇAIS', x, yl + 11, wd, 20, LANG === 'fr' ? 'or' : 'sombre', () => { if (LANG !== 'fr') basculerLangue(); });
+    bouton('ENGLISH', x + w - wd, yl + 11, wd, 20, LANG === 'en' ? 'or' : 'sombre', () => { if (LANG !== 'en') basculerLangue(); });
+  });
+  y += 56;
+  const yr = y;
+  avec(3, () => bouton(L('RETOUR', 'BACK'), x + 10, yr, w - 20, 20, 'sombre', () => { G.scene = G.retourReglages; }));
+}
+
+// ------------------------------------------------------------------ victoire : le jour se lève
+function dessinerVictoire() {
+  const f = G.fin, t = G.sceneT;
+  ctx.drawImage(accueilCnv, 0, 0);
+  ctx.globalAlpha = Math.min(1, t / 3); ctx.drawImage(aubeCnv, 0, 0); ctx.globalAlpha = 1;
+  // pétales de lumière qui montent
+  for (let i = 0; i < 22; i++) {
+    const v = 6 + (i % 5) * 3, yb = LH * 0.62 - ((i * 41 + t * v) % (LH * 0.62));
+    const xb = (((i * 29.3) % LW) + Math.sin(t + i) * 6 + LW) % LW;
+    ctx.globalAlpha = Math.min(1, t / 2) * (0.4 + 0.3 * Math.sin(t * 2 + i));
+    ctx.fillStyle = i % 3 ? '#fff0b8' : '#ffb1a3';
+    ctx.fillRect(Math.round(xb), Math.round(yb), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+  const sol = Math.floor(LH * 0.6) + 6;
+  avec(2, () => {
+    const saut = Math.abs(Math.sin(t * 3)) * -4;
+    ombre(LW / 2, sol - 2, 30);
+    ctx.drawImage(SP.heros3.n, Math.round(LW / 2 - 21), Math.round(sol - 52 + saut));
+  }, t - 0.6);
+  let y = ST + 26;
+  avec(0, () => texte(ctx, L('VICTOIRE !', 'VICTORY!'), LW / 2, y + flotte(2, 2), '#ffe08a', 3, 'c', '#07050c', '#8e1b2a'), t - 0.4, 'y', -1);
+  y += 30;
+  avec(1, () => texte(ctx, L('LE JOUR SE LÈVE ENFIN', 'DAWN BREAKS AT LAST'), LW / 2, y, '#fff6e0', 1, 'c'), t - 0.4);
+  y += 16;
+  const yo = y;
+  y = sol + 10;
+  const lignes = [L('NIVEAU ', 'LEVEL ') + f.niveau, L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames];
+  lignes.forEach((l, i) => { const yl = y; avec(i + 3, () => texte(ctx, l, LW / 2, yl, '#f2eefc', 1, 'c'), t - 1); y += 11; });
+  avec(6, () => {
+    const msg = couper(L('OSCAR : JE SAVAIS QUE TU Y ARRIVERAIS. ENFIN... PRESQUE.', 'OSCAR: I KNEW YOU COULD DO IT. WELL... ALMOST.'), LW - 20);
+    msg.forEach((l, k) => texte(ctx, l, LW / 2, yo + k * 9, '#ffd27a', 1, 'c'));
+  }, t - 1.4);
+  const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2);
+  const yb2 = LH - SB - 28, yb1 = yb2 - 32;
+  avec(7, () => bouton(L('REJOUER', 'PLAY AGAIN'), x, yb1, w, 24, 'or', () => nouvellePartie(), 1, true), t - 1.6);
+  avec(8, () => bouton(L('ACCUEIL', 'HOME'), x, yb2, w, 20, 'sombre', () => { G.scene = 'accueil'; G.grille = null; }), t - 1.6);
 }
 
 function libelleSon() { return L('SON : ', 'SOUND: ') + (SFX.actif ? L('OUI', 'ON') : L('NON', 'OFF')); }
@@ -1240,6 +1314,8 @@ function dessiner() {
   G.ui = [];
   ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, LW, LH);
   if (G.scene === 'accueil') dessinerAccueil();
+  else if (G.scene === 'reglages' && G.retourReglages === 'accueil') dessinerReglages();
+  else if (G.scene === 'fin' && G.fin && G.fin.victoire) dessinerVictoire();
   else {
     dessinerMonde();
     dessinerHud();
@@ -1249,6 +1325,7 @@ function dessiner() {
     if (G.scene === 'don') { G.ui = []; dessinerDon(); }
     else if (G.scene === 'pause') { G.ui = []; dessinerPause(); }
     else if (G.scene === 'fin') { G.ui = []; dessinerFin(); }
+    else if (G.scene === 'reglages') { G.ui = []; dessinerReglages(); }
     if (G.voile > 0) voile(G.voile);
   }
   ecran.imageSmoothingEnabled = false;
@@ -1296,6 +1373,7 @@ window.addEventListener('keydown', e => {
   inp.touches[e.code] = true;
   if (e.code === 'Escape' && G.scene === 'jeu') { G.scene = 'pause'; return; }
   if (e.code === 'Escape' && G.scene === 'pause') { G.scene = 'jeu'; return; }
+  if (e.code === 'Escape' && G.scene === 'reglages') { G.scene = G.retourReglages; return; }
   if ((e.code === 'Enter' || e.code === 'Space') && G.scene === 'accueil') { if (sauve.tuto) nouvellePartie(); else lancerTuto(); }
   if (G.scene === 'don' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { const d = G.offres[+e.code.slice(5) - 1]; if (d) choisirDon(d); }
 });
