@@ -269,6 +269,26 @@ function texteNuit() {
     L('Salle ', 'Room ') + s.salle + '/' + NUIT_SALLES + ' · ' + L('niveau ', 'level ') + s.niveau + ' · ' + s.tues + L(' ennemis', ' enemies');
 }
 function toast(txt) { G.toast = { txt, t: 2.2 }; }
+
+// ------------------------------------------------------------------ pont vers l'app iPhone (vibrations, Game Center)
+function natif(msg) {
+  try {
+    const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.natif;
+    if (h) { h.postMessage(msg); return true; }
+  } catch (e) { /* pas dans l'app */ }
+  return false;
+}
+// chaque son important a sa vibration
+const VIBRATIONS = { blesse: 'moyen', bouclier: 'leger', boss: 'fort', bossMort: 'succes', mortJoueur: 'echec', victoire: 'succes', transfo: 'fort', choix: 'leger', niveau: 'leger', sang: 'leger', rire: 'moyen' };
+function vibrer(nom) {
+  const t = VIBRATIONS[nom];
+  if (!t || sauve.vibrations === false) return;
+  if (!natif({ action: 'vibrer', type: t }) && navigator.vibrate) navigator.vibrate(t === 'fort' || t === 'echec' ? 60 : (t === 'moyen' ? 30 : 12));
+}
+// Nuit du jour : salle atteinte d'abord, ennemis vaincus pour départager
+function scoreNuit(s) { return (s.victoire ? NUIT_SALLES + 1 : s.salle) * 1000 + Math.min(999, s.tues); }
+function classementDispo() { return !!window.gameCenterPret; }
+function ouvrirClassement() { natif({ action: 'classement' }); }
 function partagerNuit() {
   if (!sauve.nuit) return;
   const t = texteNuit();
@@ -291,7 +311,8 @@ function dessinerCarteNuit() {
     texte(ctx, nomChap(n.ch), x + 29, yy + 14, '#b9b2d6', 1, 'g', null);
     if (fait) {
       texte(ctx, L('SALLE ', 'ROOM ') + s.salle + '/' + NUIT_SALLES + (s.victoire ? ' · ' + L('GAGNÉ', 'WON') : ''), x + 29, yy + 23, '#7fb4ff', 1, 'g', null);
-      texte(ctx, L('REVIENS DEMAIN', 'BACK TOMORROW'), x + 6, yy + h - 11, '#6b6798', 1, 'g', null);
+      if (classementDispo()) bouton(L('CLASSEMENT', 'RANKING'), x + 4, yy + h - 17, 70, 14, 'sombre', ouvrirClassement);
+      else texte(ctx, L('REVIENS DEMAIN', 'BACK TOMORROW'), x + 6, yy + h - 11, '#6b6798', 1, 'g', null);
       bouton(L('PARTAGER', 'SHARE'), x + w - 62, yy + h - 17, 58, 14, 'or', partagerNuit);
     } else {
       texte(ctx, n.libelle + ' · ' + NUIT_SALLES + L(' SALLES', ' ROOMS'), x + 29, yy + 23, '#f2eefc', 1, 'g', null);

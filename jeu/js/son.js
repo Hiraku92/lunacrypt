@@ -81,6 +81,7 @@ const SFX = {
   },
 
   jouer(nom, force = 1) {
+    if (typeof vibrer === 'function') vibrer(nom);
     if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime + 0.004, now = performance.now();
     const ecart = { lancer: 55, touche: 40, ame: 30, tirE: 70, os: 70, orbite: 60, apparition: 60, foudre: 90, explosion: 70, esquive: 80 }[nom] || 0;

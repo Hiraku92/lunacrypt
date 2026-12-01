@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import GameKit
 
 // Lunacrypt : le jeu (dossier « jeu », HTML5) affiché en plein écran dans une vue web, sans connexion.
 @main
@@ -17,9 +18,16 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, GKGameCenterControllerDelegate {
     static let fond = UIColor(red: 7 / 255, green: 5 / 255, blue: 12 / 255, alpha: 1)
+    // classement de la Nuit du jour (à créer dans App Store Connect, classement quotidien, score le plus haut en tête)
+    static let classementNuit = "lunacrypt.nuit"
     private var web: WKWebView!
+    private var gameCenterPret = false
+    private let vibreLeger = UIImpactFeedbackGenerator(style: .light)
+    private let vibreMoyen = UIImpactFeedbackGenerator(style: .medium)
+    private let vibreFort = UIImpactFeedbackGenerator(style: .heavy)
+    private let vibreFin = UINotificationFeedbackGenerator()
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -35,6 +43,8 @@ final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptM
         conf.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         // le jeu demande la feuille de partage d'iOS (résultat de la Nuit du jour)
         conf.userContentController.add(self, name: "partager")
+        // vibrations et Game Center demandés par le jeu
+        conf.userContentController.add(self, name: "natif")
         web = WKWebView(frame: .zero, configuration: conf)
         web.isOpaque = false
         web.backgroundColor = Self.fond
@@ -51,6 +61,50 @@ final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptM
         super.viewDidLoad()
         guard let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "jeu") else { return }
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+        connecterGameCenter()
+    }
+
+    // Game Center : ne marche qu'avec une app signée par un compte développeur (TestFlight, App Store).
+    // En sideload, la connexion échoue sans rien afficher et le jeu cache le bouton du classement.
+    private func connecterGameCenter() {
+        GKLocalPlayer.local.authenticateHandler = { [weak self] ecran, _ in
+            guard let self = self else { return }
+            if let ecran = ecran { self.present(ecran, animated: true); return }
+            self.gameCenterPret = GKLocalPlayer.local.isAuthenticated
+            self.envoyerEtatGameCenter()
+        }
+    }
+
+    private func envoyerEtatGameCenter() {
+        web?.evaluateJavaScript("window.gameCenterPret=\(gameCenterPret ? "true" : "false");", completionHandler: nil)
+    }
+
+    private func envoyerScore(_ valeur: Int) {
+        guard gameCenterPret else { return }
+        GKLeaderboard.submitScore(valeur, context: 0, player: GKLocalPlayer.local,
+                                  leaderboardIDs: [Self.classementNuit]) { _ in }
+    }
+
+    private func montrerClassement() {
+        guard gameCenterPret else { return }
+        let ecran = GKGameCenterViewController(leaderboardID: Self.classementNuit, playerScope: .global, timeScope: .today)
+        ecran.gameCenterDelegate = self
+        present(ecran, animated: true)
+    }
+
+    func gameCenterViewControllerDidFinish(_ gameCenterViewController: GKGameCenterViewController) {
+        gameCenterViewController.dismiss(animated: true)
+    }
+
+    private func vibrer(_ type: String) {
+        switch type {
+        case "leger": vibreLeger.impactOccurred()
+        case "moyen": vibreMoyen.impactOccurred()
+        case "fort": vibreFort.impactOccurred()
+        case "succes": vibreFin.notificationOccurred(.success)
+        case "echec": vibreFin.notificationOccurred(.error)
+        default: break
+        }
     }
 
     // Zones masquées (encoche, Dynamic Island, barre d'accueil) : on les donne au jeu nous-mêmes,
@@ -74,9 +128,19 @@ final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptM
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         envoyerZoneSure()
+        envoyerEtatGameCenter()
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "natif", let d = message.body as? [String: Any], let action = d["action"] as? String {
+            switch action {
+            case "vibrer": vibrer(d["type"] as? String ?? "")
+            case "score": if let v = d["valeur"] as? NSNumber { envoyerScore(v.intValue) }
+            case "classement": montrerClassement()
+            default: break
+            }
+            return
+        }
         guard message.name == "partager", let texte = message.body as? String else { return }
         let feuille = UIActivityViewController(activityItems: [texte], applicationActivities: nil)
         feuille.popoverPresentationController?.sourceView = view
