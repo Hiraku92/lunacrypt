@@ -31,6 +31,8 @@ final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptM
         conf.allowsInlineMediaPlayback = true
         conf.mediaTypesRequiringUserActionForPlayback = []
         conf.websiteDataStore = .default()
+        // la musique est lue depuis les fichiers du jeu (fetch / XMLHttpRequest sur file://)
+        conf.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         // le jeu demande la feuille de partage d'iOS (résultat de la Nuit du jour)
         conf.userContentController.add(self, name: "partager")
         web = WKWebView(frame: .zero, configuration: conf)

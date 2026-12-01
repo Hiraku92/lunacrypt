@@ -13,11 +13,12 @@ let noirCtx = null, noirImg = null, noirV = null;
 let LW = 160, LH = 340, SC = 1, OX = 0, OY = 0, ST = 0, SB = 0;
 
 const CLE = 'lunacrypt-v1';
-let sauve = { meilleur: -1, ames: 0, parties: 0, son: true, langue: null, tuto: null, talents: {}, mondes: null, nuit: null };
+let sauve = { meilleur: -1, ames: 0, parties: 0, son: true, musique: true, langue: null, tuto: null, talents: {}, mondes: null, nuit: null };
 // reprend la sauvegarde de l'ancien nom (Sanglune) si elle existe
 try { const s = JSON.parse(localStorage.getItem(CLE) || localStorage.getItem('sanglune-v1')); if (s) sauve = Object.assign(sauve, s); } catch (e) { /* stockage indisponible */ }
 function sauver() { try { localStorage.setItem(CLE, JSON.stringify(sauve)); } catch (e) { /* rien */ } }
 SFX.actif = sauve.son;
+MUSIQUE.actif = sauve.musique !== false;
 // progression par monde (l'ancienne sauvegarde par chapitre ouvre les mondes déjà battus)
 if (!Array.isArray(sauve.mondes)) {
   sauve.mondes = [0, 1, 2].map(() => ({ meilleur: 0, fini: false, vu: false }));
@@ -1722,7 +1723,7 @@ function dessinerReglages() {
   if (G.retourReglages === 'accueil') ctx.drawImage(accueilCnv, 0, 0);
   voile(Math.min(0.85, 0.5 + G.sceneT * 3));
   const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2), wd = Math.floor((w - 4) / 2);
-  let y = Math.max(ST + 40, Math.floor(LH * 0.28));
+  let y = Math.max(ST + 30, Math.floor(LH * 0.24));
   avec(0, () => texte(ctx, L('RÉGLAGES', 'SETTINGS'), LW / 2, y + flotte(2, 1.5), '#f2eefc', 2, 'c', '#07050c', '#3b3358'), G.sceneT, 'y', -1);
   y += 30;
   const ys = y;
@@ -1732,15 +1733,22 @@ function dessinerReglages() {
     bouton(L('NON', 'OFF'), x + w - wd, ys + 11, wd, 20, SFX.actif ? 'sombre' : 'or', () => { if (SFX.actif) basculerSon(); });
   });
   y += 44;
-  const yl = y;
+  const ym = y;
   avec(2, () => {
+    texte(ctx, L('MUSIQUE', 'MUSIC'), LW / 2, ym, '#b9b2d6', 1, 'c');
+    bouton(L('OUI', 'ON'), x, ym + 11, wd, 20, MUSIQUE.actif ? 'or' : 'sombre', () => { if (!MUSIQUE.actif) basculerMusique(); });
+    bouton(L('NON', 'OFF'), x + w - wd, ym + 11, wd, 20, MUSIQUE.actif ? 'sombre' : 'or', () => { if (MUSIQUE.actif) basculerMusique(); });
+  });
+  y += 44;
+  const yl = y;
+  avec(3, () => {
     texte(ctx, L('LANGUE', 'LANGUAGE'), LW / 2, yl, '#b9b2d6', 1, 'c');
     bouton('FRANÇAIS', x, yl + 11, wd, 20, LANG === 'fr' ? 'or' : 'sombre', () => { if (LANG !== 'fr') basculerLangue(); });
     bouton('ENGLISH', x + w - wd, yl + 11, wd, 20, LANG === 'en' ? 'or' : 'sombre', () => { if (LANG !== 'en') basculerLangue(); });
   });
   y += 56;
   const yr = y;
-  avec(3, () => bouton(L('RETOUR', 'BACK'), x + 10, yr, w - 20, 20, 'sombre', () => { G.scene = G.retourReglages; }));
+  avec(4, () => bouton(L('RETOUR', 'BACK'), x + 10, yr, w - 20, 20, 'sombre', () => { G.scene = G.retourReglages; }));
 }
 
 // ------------------------------------------------------------------ écran des talents
@@ -1837,6 +1845,10 @@ function libelleSon() { return L('SON : ', 'SOUND: ') + (SFX.actif ? L('OUI', 'O
 function basculerSon() {
   sauve.son = !SFX.actif; sauver();
   SFX.regler(sauve.son);
+}
+function basculerMusique() {
+  sauve.musique = !MUSIQUE.actif; sauver();
+  MUSIQUE.regler(sauve.musique);
 }
 
 function dessinerToast() {
@@ -1957,6 +1969,7 @@ function boucle(t) {
   G.sceneT += dt;
   if (G.aFaire && G.t >= G.aFaire.t) { const f = G.aFaire.fn; G.aFaire = null; f(); }
   if (G.scene === 'jeu') maj(dt);
+  MUSIQUE.maj();
   if (G.scene === 'dialogue' && G.dialogue) G.dialogue.t += dt;
   if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
   dessiner();
