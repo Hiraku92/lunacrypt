@@ -1,5 +1,5 @@
 'use strict';
-// Musique des mondes : fichiers « musique/mondeN.m4a » déjà préparés pour boucler sans coupure (fin fondue dans le début).
+// Musique des mondes : fichiers « musique/mondeN.mp4 » déjà préparés pour boucler sans coupure (fin fondue dans le début).
 // Lue par Web Audio (boucle exacte, fondus, volume réglable aussi sur iPhone), sur le même contexte que les bruitages.
 const MUSIQUE = {
   pistes: { 0: 'monde1' },   // monde -> fichier (les mondes sans musique restent silencieux)
@@ -19,7 +19,7 @@ const MUSIQUE = {
     const c = SFX.ctx;
     if (this.tampons[nom] || this.enCours[nom] || !c) return;
     this.enCours[nom] = true;
-    this.lire('musique/' + nom + '.m4a')
+    this.lire('musique/' + nom + '.mp4')
       .then(d => new Promise((ok, ko) => c.decodeAudioData(d, ok, ko)))
       .then(b => { this.tampons[nom] = b; })
       .catch(() => { this.tampons[nom] = 'absent'; });
