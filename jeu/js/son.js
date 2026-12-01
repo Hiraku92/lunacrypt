@@ -83,7 +83,7 @@ const SFX = {
   jouer(nom, force = 1) {
     if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime + 0.004, now = performance.now();
-    const ecart = { lancer: 55, touche: 40, ame: 30, tirE: 70, os: 70, orbite: 60, apparition: 60 }[nom] || 0;
+    const ecart = { lancer: 55, touche: 40, ame: 30, tirE: 70, os: 70, orbite: 60, apparition: 60, foudre: 90, explosion: 70, esquive: 80 }[nom] || 0;
     if (ecart && this.dernier[nom] && now - this.dernier[nom] < ecart) return;
     this.dernier[nom] = now;
     const v = () => 1 + (Math.random() - 0.5) * 0.12;
@@ -186,6 +186,21 @@ const SFX = {
       case 'mortJoueur':
         [392, 329.63, 261.63, 196].forEach((f, i) => this.cloche(f, t + i * 0.24, 2, 0.075, 0.65));
         this.ton('sine', 80, 40, t, 0.6, 0.2, 0.2);
+        break;
+      case 'foudre':
+        this.souffle(t, 0.14, 0.07, 'highpass', 2600, null, 0.7, 0.25);
+        this.ton('square', 1500 * v(), 220, t, 0.09, 0.018, 0.25);
+        break;
+      case 'explosion':
+        this.souffle(t, 0.4, 0.11, 'lowpass', 1000, 110, 0.8, 0.3, 0.004);
+        this.ton('sine', 95 * v(), 38, t, 0.3, 0.16, 0.15);
+        break;
+      case 'bouclier':
+        this.cloche(660 * v(), t, 0.7, 0.06, 0.5);
+        this.souffle(t, 0.12, 0.04, 'bandpass', 2600, 900, 2, 0.3);
+        break;
+      case 'esquive':
+        this.souffle(t, 0.13, 0.05, 'bandpass', 1600, 4200, 1.5, 0.15);
         break;
       case 'victoire':
         [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5].forEach((f, i) => this.cloche(f, t + i * 0.13, 1.8, 0.06, 0.55));

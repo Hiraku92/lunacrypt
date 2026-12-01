@@ -21,8 +21,10 @@ window.bot = function (secondes, choixDon, esquive) {
     return '7,0';
   };
   let pas = 0;
-  for (; i < 60 * secondes && G.scene !== 'fin'; i++) {
-    if (G.scene === 'don') { const d = choixDon ? choixDon(G.offres) : G.offres[0]; choisirDon(d); log.push('don:' + d.id); continue; }
+  for (; i < 60 * secondes && G.scene !== 'fin' && G.partie; i++) {
+    if (G.scene === 'don') { const d = choixDon ? choixDon(G.offres) : G.offres[Math.floor(Math.random() * G.offres.length)]; choisirDon(d); log.push('don:' + d.id); continue; }
+    if (G.scene === 'sanctuaire') { choisirSanctuaire(OFFRES_SANCTUAIRE[1]); log.push('sanctuaire'); continue; }
+    if (G.scene === 'dialogue') { finDialogue(); log.push('dialogue'); continue; }
     if (G.scene === 'pause') G.scene = 'jeu';
     const k = G.partie.ch + '-' + G.partie.salle;
     if (k !== last) { last = k; log.push(k + '@' + (i / 60).toFixed(0) + 's pv' + Math.round(h.pv)); }
@@ -31,7 +33,7 @@ window.bot = function (secondes, choixDon, esquive) {
       let cx = tx * TUILE + 5, cy = ty * TUILE + 5;
       if (h.y < TUILE && Math.abs(h.x - 75) < 3) { cx = 75; cy = -20; }
       inp.actif = true; inp.ox = 0; inp.oy = 0; inp.x = cx - h.x; inp.y = cy - h.y;
-    } else if (esquive) {
+    } else if (esquive || (G.tSalle = (k === G.kSalle ? G.tSalle : 0) + 1 / 60, G.kSalle = k, G.tSalle > 40)) {
       // bouge 0,6 s toutes les 2 s, de côté, comme un joueur
       pas = (pas + 1) % 120;
       if (pas < 36) { inp.actif = true; inp.ox = 0; inp.oy = 0; inp.x = Math.sin(i / 97) > 0 ? 10 : -10; inp.y = (h.y < ARH - 40 ? 4 : -4); }

@@ -109,6 +109,37 @@ const DESSINS = {
     '...kak.kak..',
     '..kkk...kkk.',
   ],
+  archer: [
+    '...kkkkkk...',
+    '..kbbbbbbk..',
+    '..kbBbbBbk..',
+    '..kbBbbBbk..',
+    '..kbbbbbbk..',
+    '...kbkbkbk..',
+    '....kkkkk.a.',
+    '..kkbkbkbkka',
+    '.kbkbbbbbkba',
+    '.kbkkbkbkkba',
+    '.kk.kbbbk.ka',
+    '....kbkbk..a',
+    '...kbk.kbka.',
+    '...kbk.kbk..',
+    '..kkk...kkk.',
+  ],
+  gargouille: [
+    '.k........k.',
+    'kgk.kkkk.kgk',
+    'kggkggggkggk',
+    'kgggGggGgggk',
+    '.kggeggeggk.',
+    '..kggggggk..',
+    '..kgkwwkgk..',
+    '.kggggggggk.',
+    'kgkggggggkgk',
+    'kgk.kggk.kgk',
+    '.k..kggk..k.',
+    '...kkkkkk...',
+  ],
   dague: ['.w.', '.w.', 'wWw', '.w.', '.g.', 'ggg', '.g.'],
   os: ['b...b', '.bbb.', 'b...b'],
   ame: ['.o.', 'oOo', '.o.'],
@@ -127,6 +158,9 @@ const PALETTES = {
   fantomeC: { k: '#1d3a2a', w: '#8affc1' },
   chevalier: { k: '#0f0d12', a: '#8f97a8', A: '#c5ccd8', K: '#1a1a22', e: '#ff3030', R: '#8e1b2a' },
   dague: { w: '#dfe6ff', W: '#ffffff', g: '#e3b44c' },
+  archerA: { k: '#120e14', b: '#e9e2c8', B: '#c23040', a: '#8a5a2a' },
+  archerC: { k: '#14130c', b: '#cfc6a0', B: '#6cff9e', a: '#6f5a32' },
+  gargouille: { k: '#141218', g: '#6b6a7a', G: '#9a99aa', e: '#ff3b3b', w: '#ffffff' },
   os: { b: '#e9e2c8' },
   osC: { b: '#cfc6a0' },
   ame: { o: '#7fb4ff', O: '#ffffff' },
@@ -171,6 +205,24 @@ const ICONES = {
   recolte: [['....b....', '...bb....', '...bbb...', '..bbBbb..', '.bbBBBbb.', '.bBBwBBb.', 'bbBwwwBbb', 'bBBwwwBBb', '.bBBwBBb.', '..bbbbb..'], { b: '#3a6aff', B: '#7fb4ff', w: '#ffffff' }],
   relance: [['.ddddddd.', 'dwwwwwwwd', 'dwkwwwkwd', 'dwwwwwwwd', 'dwwwkwwwd', 'dwwwwwwwd', 'dwkwwwkwd', 'dwwwwwwwd', '.ddddddd.'], { d: '#6b6798', w: '#f2eefc', k: '#07050c' }],
   premier: [['.pppppppp.', 'pPPPPPPPPp', 'pPPPyPPPPp', 'pPPyyyPPPp', 'pPyyyyyPPp', 'pPPyyyPPPp', 'pPPyPyPPPp', 'pPPPPPPPPp', 'pggggggggp', '.pppppppp.'], { p: '#5a0f1a', P: '#8e1b2a', y: '#ffd27a', g: '#e9e2c8' }],
+  feu: [['.....r.....', '....rr.....', '....ryr....', '...rryr.r..', '..rryyyrr..', '..ryyYyyr..', '.rryYYYyrr.', '.ryyYYYYyr.', '.ryyYYYyyr.', '..ryyyyyr..', '...rrrrr...'], { r: '#e04a1f', y: '#ffb347', Y: '#fff0b8' }],
+  givre: [['.....w.....', '..w..w..w..', '...w.w.w...', '....wWw....', '.w..wWw..w.', 'wwwWWWWWwww', '.w..wWw..w.', '....wWw....', '...w.w.w...', '..w..w..w..', '.....w.....'], { w: '#7fd4ff', W: '#ffffff' }],
+  foudre: [['..ccc......', '.cCCCc.cc..', 'cCCCCCcCCc.', 'cccccccccc.', '....yy.....', '...yy......', '..yyyy.....', '....yy.....', '...yy......', '..y........'], { c: '#6b6798', C: '#9a94c8', y: '#ffe08a' }],
+  poison: [['....kk....', '....gg....', '....gg....', '...gGGg...', '..gGGGGg..', '.gGvvvvGg.', '.gvvVvvvg.', '.gvvvvVvg.', '..gvvvvg..', '...gggg...'], { k: '#8a5a2a', g: '#cfd8c6', G: '#ffffff', v: '#4ccf4c', V: '#d0ffb0' }],
+  explosion: [['.y...o...y.', '..y..o..y..', '...yoYoy...', '.o.oYYYo.o.', 'ooYYYWYYYoo', '.o.oYYYo.o.', '...yoYoy...', '..y..o..y..', '.y...o...y.'], { y: '#ff7a2a', o: '#ffb347', Y: '#ffe08a', W: '#ffffff' }],
+  division: [['w.......w', '.w.....w.', '..w...w..', '...w.w...', '....W....', '....w....', '....g....', '...ggg...', '....b....', '....b....'], { w: '#dfe6ff', W: '#ffffff', g: '#e3b44c', b: '#8a5a2a' }],
+  chercheuse: [['...rrrrr...', '..r.....r..', '.r..rrr..r.', 'r..r...r..r', 'r..r.W.r..r', 'r..r...r..r', '.r..rrr..r.', '..r.....r..', '...rrrrr...'], { r: '#c23040', W: '#ffffff' }],
+  lourde: [['....www....', '...wWWWw...', '...wWWWw...', '...wWWWw...', '...wWWWw...', '...wWWWw...', '.ggggggggg.', '.ggggggggg.', '....bbb....', '....bbb....', '...ggggg...'], { w: '#9aa3b5', W: '#dfe6ff', g: '#e3b44c', b: '#8a5a2a' }],
+  bouclier: [['...rrrrr...', '..rRRRRRr..', '.rRRrrrRRr.', '.rRrWWWrRr.', '.rRrWrWrRr.', '.rRrWWWrRr.', '.rRRrrrRRr.', '..rRRRRRr..', '...rrrrr...'], { r: '#5a0f1a', R: '#c0202f', W: '#ff8a8a' }],
+  esquive: [['...wwww....', '..w....w...', '.......w...', '..wwwww....', '.w.........', '.w...www...', '..www...w..', '.........w.', '....wwwww..'], { w: '#cfe6ff' }],
+  familier: [['k...........k', 'kk...kkk...kk', 'kbk.kbbbk.kbk', 'kbbkbebebkbbk', '.kbbbbbbbbbk.', '..kbk.k.kbk..', '...k.....k...'], { k: '#0d0a12', b: '#3a6aff', e: '#ffffff' }],
+  oscar: [['..bbbbb..', '.bbbbbbb.', 'bbbbbbbbb', 'bkkbbbkkb', 'bkkbbbkkb', 'bbbbkbbbb', '.bbbbbbb.', '..b.b.b..', '..bbbbb..'], { b: '#e9e2c8', k: '#14120c' }],
+  rage: [['r.........r', 'rr.......rr', '.rrr...rrr.', '..rrrrrrr..', '.rrRrrrRrr.', '.rRRRrRRRr.', '..rrrrrrr..', '...rWrWr...', '....rrr....'], { r: '#8e1b2a', R: '#ff3b3b', W: '#ffffff' }],
+  vitesse: [['.....ww....', '....wwww...', '.bb.www....', '.bb........', '.bb........', '.bbb.......', '.bbbbbb....', '.bbbbbbb...', '.kkkkkkk...'], { w: '#ffffff', b: '#8a5a2a', k: '#3a2414' }],
+  mobile: [['w.......w', '.w.....w.', '..w...w..', '...w.w...', '....w....', '...g.g...', '..g...g..', '.b.....b.', 'b.......b'], { w: '#dfe6ff', g: '#e3b44c', b: '#8a5a2a' }],
+  concentration: [['...ppppp...', '.pp.....pp.', 'p...www...p', 'p..wwkww..p', 'p..wkKkw..p', 'p..wwkww..p', 'p...www...p', '.pp.....pp.', '...ppppp...'], { p: '#e06aff', w: '#ffffff', k: '#5a2a8a', K: '#000000' }],
+  pluie: [['w...w...w', 'w...w...w', 'W...W...W', 'g...g...g', '.........', '..w...w..', '..w...w..', '..W...W..', '..g...g..'], { w: '#dfe6ff', W: '#ffffff', g: '#e3b44c' }],
+  epines: [['....g....', '...ggg...', 'g..ggg..g', 'gg.ggg.gg', '.ggggggg.', '..ggggg..', '.ggggggg.', 'gg.ggg.gg', 'g...g...g'], { g: '#7a9a3a' }],
   pause: [['kk.kk', 'kk.kk', 'kk.kk', 'kk.kk', 'kk.kk', 'kk.kk'], { k: '#f2eefc' }],
 };
 
@@ -231,6 +283,16 @@ function chargerSprites() {
   SP.crane = creerSprite(D.crane, P.crane);
   SP.crane3 = creerSprite(D.crane, P.crane, 3);
   SP.lame = creerSprite(D.lame, P.lame);
+  for (const k of ['A', 'C']) SP['archer' + k] = creerSprite(D.archer, P['archer' + k]);
+  SP.gargouille = creerSprite(D.gargouille, P.gargouille);
+  SP.craneVol = creerSprite(D.crane, { b: '#cfc6a0', k: '#3aff8a' }, 2);
+  SP.craneVolP = creerSprite(D.crane, { b: '#cfc6a0', k: '#3aff8a' });
+  SP.chauveAmi = creerSprite(D.chauve, { k: '#0d0a12', p: '#3a6aff', e: '#ffffff' });
+  SP.chauveAmi2 = creerSprite(D.chauve2, { k: '#0d0a12', p: '#3a6aff', e: '#ffffff' });
+  SP.craneAmi = creerSprite(D.crane, P.crane, 2);
+  SP.portraitNyctale = creerSprite(D.chauve, { k: '#0d0a12', p: '#6a2a5a', e: '#ff3b4f' }, 2);
+  SP.portraitRoi = creerSprite(D.squelette, { k: '#14130c', b: '#e0d6aa', B: '#6cff9e' }, 2);
+  SP.bouclierAura = creerDisque(9.5, '#ff5a6a', 0.55, 8.5);
   SP.coeur = creerSprite(['.rr.rr.', 'rWrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], { r: '#e0303f', W: '#ffd0d0' });
   SP.orbeRouge = creerDisque(2.6, '#ff3b3b');
   SP.orbeRougeHalo = creerDisque(4.5, '#ff3b3b', .3);

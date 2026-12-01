@@ -10,7 +10,7 @@ const CHAPITRES = [
     mur: { base: '#1f1b33', joint: '#110e20', clair: '#2e2848', sombre: '#18152a' },
     bloc: { dessus: '#4a4670', clair: '#6b6798', face: '#2e2a4a', joint: '#3a3660' },
     cadre: '#4a4670', plafond: '#0a0812', grille: '#3b3a52', fond: '#07060d',
-    ennemis: ['squelette', 'chauve'], boss: 'nyctale', nomBoss: 'LA NYCTALE', nomBossEn: 'THE NYCTALE',
+    ennemis: ['squelette', 'chauve'], vagues: [[1, ['squelette', 'chauve']], [7, ['archer']]], champions: ['squelette', 'chauve', 'archer', 'squelette'], boss: 'nyctale', nomBoss: 'LA NYCTALE', nomBossEn: 'THE NYCTALE',
     accent: '#7fb4ff',
   },
   {
@@ -19,7 +19,7 @@ const CHAPITRES = [
     mur: { base: '#2a1a1f', joint: '#160c10', clair: '#3d262d', sombre: '#20131a' },
     bloc: { dessus: '#5a341f', clair: '#7a4a2c', face: '#2a170e', joint: '#3a2014' },
     cadre: '#5a3a40', plafond: '#0c0608', grille: '#4a2a30', fond: '#0a0406',
-    ennemis: ['fantome', 'chevalier', 'chauve'], boss: 'gardien', nomBoss: 'LE GARDIEN DE LA NEF', nomBossEn: 'THE NAVE WARDEN',
+    ennemis: ['fantome', 'chevalier', 'chauve'], vagues: [[1, ['fantome', 'chauve']], [7, ['chevalier']], [16, ['gargouille']], [28, ['archer']]], champions: ['chevalier', 'fantome', 'gargouille', 'chevalier'], boss: 'gardien', nomBoss: 'LE GARDIEN DE LA NEF', nomBossEn: 'THE NAVE WARDEN',
     accent: '#e3b44c',
   },
   {
@@ -28,7 +28,7 @@ const CHAPITRES = [
     mur: { base: '#3b3628', joint: '#211e15', clair: '#4d4734', sombre: '#2d291e' },
     bloc: { dessus: '#5a5440', clair: '#7a7258', face: '#2d291e', joint: '#46402f' },
     cadre: '#4d4734', plafond: '#070806', grille: '#040403', fond: '#040403',
-    ennemis: ['squelette', 'fantome', 'chauve'], boss: 'roi', nomBoss: 'LE ROI DES OSSEMENTS', nomBossEn: 'THE BONE KING',
+    ennemis: ['squelette', 'fantome', 'chauve'], vagues: [[1, ['squelette', 'crane']], [8, ['fantome']], [16, ['archer']], [26, ['chauve', 'gargouille']]], champions: ['crane', 'squelette', 'archer', 'fantome'], boss: 'roi', nomBoss: 'LE ROI DES OSSEMENTS', nomBossEn: 'THE BONE KING',
     accent: '#7fffb0',
   },
 ];

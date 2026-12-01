@@ -17,7 +17,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-final class JeuViewController: UIViewController, WKNavigationDelegate {
+final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     static let fond = UIColor(red: 7 / 255, green: 5 / 255, blue: 12 / 255, alpha: 1)
     private var web: WKWebView!
 
@@ -31,6 +31,8 @@ final class JeuViewController: UIViewController, WKNavigationDelegate {
         conf.allowsInlineMediaPlayback = true
         conf.mediaTypesRequiringUserActionForPlayback = []
         conf.websiteDataStore = .default()
+        // le jeu demande la feuille de partage d'iOS (résultat de la Nuit du jour)
+        conf.userContentController.add(self, name: "partager")
         web = WKWebView(frame: .zero, configuration: conf)
         web.isOpaque = false
         web.backgroundColor = Self.fond
@@ -70,6 +72,13 @@ final class JeuViewController: UIViewController, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         envoyerZoneSure()
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "partager", let texte = message.body as? String else { return }
+        let feuille = UIActivityViewController(activityItems: [texte], applicationActivities: nil)
+        feuille.popoverPresentationController?.sourceView = view
+        present(feuille, animated: true)
     }
 
     // Si le moteur web s'arrête (mémoire), on recharge le jeu au lieu d'afficher un écran noir.

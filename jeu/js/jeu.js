@@ -12,13 +12,18 @@ const noirCnv = document.createElement('canvas');
 let noirCtx = null, noirImg = null, noirV = null;
 let LW = 160, LH = 340, SC = 1, OX = 0, OY = 0, ST = 0, SB = 0;
 
-const SALLES = 6; // 5 salles + le boss, par chapitre
 const CLE = 'lunacrypt-v1';
-let sauve = { meilleur: -1, ames: 0, parties: 0, son: true, langue: null, tuto: null, talents: {} };
+let sauve = { meilleur: -1, ames: 0, parties: 0, son: true, langue: null, tuto: null, talents: {}, mondes: null, nuit: null };
 // reprend la sauvegarde de l'ancien nom (Sanglune) si elle existe
 try { const s = JSON.parse(localStorage.getItem(CLE) || localStorage.getItem('sanglune-v1')); if (s) sauve = Object.assign(sauve, s); } catch (e) { /* stockage indisponible */ }
 function sauver() { try { localStorage.setItem(CLE, JSON.stringify(sauve)); } catch (e) { /* rien */ } }
 SFX.actif = sauve.son;
+// progression par monde (l'ancienne sauvegarde par chapitre ouvre les mondes déjà battus)
+if (!Array.isArray(sauve.mondes)) {
+  sauve.mondes = [0, 1, 2].map(() => ({ meilleur: 0, fini: false, vu: false }));
+  if (sauve.meilleur >= 6) { sauve.mondes[0].fini = true; sauve.mondes[0].vu = true; }
+  if (sauve.meilleur >= 12) { sauve.mondes[1].fini = true; sauve.mondes[1].vu = true; }
+}
 // langue : celle du téléphone au premier lancement (français sinon anglais), puis le choix du joueur
 let LANG = sauve.langue || ((navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en');
 function L(fr, en) { return LANG === 'en' ? en : fr; }
@@ -33,7 +38,7 @@ if (sauve.tuto === null) sauve.tuto = sauve.parties > 0;
 
 const G = {
   scene: 'accueil', scenePrec: null, sceneT: 0, aFaire: null, appui: null, offresT: 0, bump: 0, t: 0, ui: [], partie: null, heros: null, grille: null, lumieres: [],
-  ennemis: [], tirs: [], tirsE: [], ames: [], parts: [], nombres: [],
+  ennemis: [], tirs: [], tirsE: [], ames: [], parts: [], nombres: [], coeurs: [], chutes: [], eclairs: [], explosions: [], allies: [],
   nettoyee: false, apparus: false, attente: 0, porteT: 0, voile: 1, versSuivante: false,
   secousse: 0, banniere: null, offres: [], orbA: 0, fin: null, boss: false,
 };
@@ -118,6 +123,28 @@ const DONS = [
   { id: 'critique', nomEn: 'CRITICAL HIT', descEn: '+15 % CHANCE TO DEAL DOUBLE DAMAGE.', nom: 'COUP CRITIQUE', desc: '+15 % DE CHANCES DE FAIRE DOUBLE DÉGÂTS.', rare: 1, max: 3, f: h => { h.s.crit += 0.15; } },
   { id: 'vitalite', nomEn: 'VITALITY', descEn: 'MAX LIFE +20 %, AND YOU GET IT BACK.', nom: 'VITALITÉ', desc: 'VIE MAXIMALE +20 %, ET TU LA RÉCUPÈRES.', rare: 0, max: 4, f: h => { const g = Math.round(h.pvMax * 0.2); h.pvMax += g; h.pv += g; } },
   { id: 'soin', nomEn: 'HEAL', descEn: 'YOU RECOVER 40 % OF YOUR LIFE.', nom: 'SOIN', desc: 'TU RÉCUPÈRES 40 % DE TA VIE.', rare: 0, max: 99, f: h => { h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * 0.4)); }, cond: h => h.pv < h.pvMax * 0.8 },
+  // éléments
+  { id: 'feu', nomEn: 'BURNING BLADE', descEn: 'YOUR DAGGERS SET ENEMIES ON FIRE FOR 2 S.', nom: 'LAME ARDENTE', desc: 'TES DAGUES ENFLAMMENT LES ENNEMIS PENDANT 2 S.', rare: 1, max: 2, f: h => { h.s.feu += 0.25; } },
+  { id: 'givre', nomEn: 'FROST BLADE', descEn: 'YOUR DAGGERS SLOW ENEMIES DOWN.', nom: 'LAME DE GIVRE', desc: 'TES DAGUES RALENTISSENT LES ENNEMIS.', rare: 1, max: 2, f: h => { h.s.givre = h.s.givre ? 0.55 : 0.35; } },
+  { id: 'foudre', nomEn: 'LIGHTNING', descEn: '20 % CHANCE THAT LIGHTNING STRIKES TWO MORE ENEMIES.', nom: 'FOUDRE', desc: '20 % DE CHANCES QU\'UN ÉCLAIR FRAPPE DEUX AUTRES ENNEMIS.', rare: 2, max: 2, f: h => { h.s.foudre += 0.2; } },
+  { id: 'poison', nomEn: 'VENOM', descEn: 'EACH HIT POISONS. POISON STACKS UP.', nom: 'VENIN', desc: 'CHAQUE TOUCHE EMPOISONNE. LE POISON S\'ACCUMULE.', rare: 1, max: 2, f: h => { h.s.poison += 1; } },
+  { id: 'explosion', nomEn: 'BLAST', descEn: 'SLAIN ENEMIES EXPLODE AND HURT THOSE NEARBY.', nom: 'DÉFLAGRATION', desc: 'LES ENNEMIS VAINCUS EXPLOSENT ET BLESSENT LEURS VOISINS.', rare: 1, max: 2, f: h => { h.s.explosion += 1; } },
+  // dagues
+  { id: 'division', nomEn: 'SPLIT', descEn: 'A DAGGER THAT HITS SPLITS IN TWO.', nom: 'DIVISION', desc: 'UNE DAGUE QUI TOUCHE SE DIVISE EN DEUX.', rare: 2, max: 1, f: h => { h.s.division = true; } },
+  { id: 'chercheuse', nomEn: 'HOMING', descEn: 'YOUR DAGGERS CURVE TOWARD ENEMIES.', nom: 'TÊTE CHERCHEUSE', desc: 'TES DAGUES SE TOURNENT VERS LES ENNEMIS.', rare: 1, max: 1, f: h => { h.s.chercheuse = true; } },
+  { id: 'lourde', nomEn: 'HEAVY BLADES', descEn: '+40 % DAMAGE, BUT 10 % SLOWER.', nom: 'LAMES LOURDES', desc: '+40 % DE DÉGÂTS, MAIS 10 % MOINS VITE.', rare: 0, max: 2, f: h => { h.s.degats *= 1.4; h.s.cadence *= 0.9; } },
+  { id: 'concentration', nomEn: 'FOCUS', descEn: 'STANDING STILL, YOUR DAMAGE RISES UP TO +60 %.', nom: 'CONCENTRATION', desc: 'À L\'ARRÊT, TES DÉGÂTS MONTENT JUSQU\'À +60 %.', rare: 1, max: 2, f: h => { h.s.concentration += 0.6; } },
+  { id: 'rage', nomEn: 'RAGE', descEn: 'BELOW HALF LIFE: +40 % DAMAGE.', nom: 'RAGE', desc: 'SOUS LA MOITIÉ DE TA VIE : +40 % DE DÉGÂTS.', rare: 1, max: 2, f: h => { h.s.rage += 0.4; } },
+  { id: 'pluie', nomEn: 'BLADE RAIN', descEn: 'EVERY 4 S, THREE BLADES FALL ON YOUR ENEMIES.', nom: 'PLUIE DE LAMES', desc: 'TOUTES LES 4 S, TROIS LAMES TOMBENT SUR TES ENNEMIS.', rare: 2, max: 2, f: h => { h.s.pluie += 1; } },
+  // compagnons
+  { id: 'familier', nomEn: 'FAMILIAR', descEn: 'A BAT FOLLOWS YOU AND SHOOTS, EVEN WHILE YOU MOVE.', nom: 'FAMILIER', desc: 'UNE CHAUVE-SOURIS TE SUIT ET TIRE, MÊME QUAND TU BOUGES.', rare: 2, max: 2, f: h => { h.s.familiers += 1; } },
+  { id: 'oscar', nomEn: 'OSCAR JOINS IN', descEn: 'OSCAR THROWS BONES THAT PIERCE ENEMIES.', nom: 'OSCAR S\'EN MÊLE', desc: 'OSCAR LANCE DES OS QUI TRAVERSENT LES ENNEMIS.', rare: 2, max: 1, f: h => { h.s.oscar = true; } },
+  // mouvement et défense
+  { id: 'mobile', nomEn: 'WEAPON MASTER', descEn: 'YOU ALSO ATTACK WHILE MOVING, AT HALF SPEED.', nom: 'MAÎTRE D\'ARMES', desc: 'TU ATTAQUES AUSSI EN BOUGEANT, À MOITIÉ VITESSE.', rare: 2, max: 1, f: h => { h.s.mobile = true; } },
+  { id: 'vitesse', nomEn: 'SWIFT FEET', descEn: 'YOU MOVE 12 % FASTER.', nom: 'PAS DE LOUP', desc: 'TU TE DÉPLACES 12 % PLUS VITE.', rare: 0, max: 3, f: h => { h.vit *= 1.12; } },
+  { id: 'esquive', nomEn: 'DODGE', descEn: '+10 % CHANCE TO AVOID A HIT.', nom: 'ESQUIVE', desc: '+10 % DE CHANCES D\'ÉVITER UN COUP.', rare: 0, max: 3, f: h => { h.s.esquive += 0.1; } },
+  { id: 'bouclier', nomEn: 'BLOOD SHIELD', descEn: 'A SHIELD BLOCKS ONE HIT. IT COMES BACK AFTER 8 S.', nom: 'BOUCLIER DE SANG', desc: 'UN BOUCLIER ARRÊTE UN COUP. IL REVIENT APRÈS 8 S.', rare: 1, max: 2, f: h => { h.s.bouclier += 1; h.bouclierT = 0; } },
+  { id: 'epines', nomEn: 'THORNS', descEn: 'WHOEVER TOUCHES YOU TAKES DOUBLE YOUR DAMAGE.', nom: 'ÉPINES', desc: 'QUI TE TOUCHE SUBIT LE DOUBLE DE TES DÉGÂTS.', rare: 0, max: 2, f: h => { h.s.epines += 2; } },
 ];
 
 function nomDon(d) { return L(d.nom, d.nomEn); }
@@ -125,14 +152,17 @@ function descDon(d) { return L(d.desc, d.descEn); }
 
 function tirerOffres() {
   const p = G.partie, h = G.heros;
+  p.tirages = (p.tirages || 0) + 1;
+  const r = aleaSeme(hash32(p.graine + 7777 + p.tirages * 131));
   const dispo = DONS.filter(d => (p.dons[d.id] || 0) < d.max && (!d.cond || d.cond(h)));
   const choix = [];
   while (choix.length < 3 && dispo.length) {
-    const tot = dispo.reduce((s, d) => s + RARETES[d.rare].poids, 0);
-    let r = Math.random() * tot, i = 0;
-    for (; i < dispo.length; i++) { r -= RARETES[dispo[i].rare].poids; if (r <= 0) break; }
+    const tot = dispo.reduce((t, d) => t + RARETES[d.rare].poids, 0);
+    let x = r() * tot, i = 0;
+    for (; i < dispo.length; i++) { x -= RARETES[dispo[i].rare].poids; if (x <= 0) break; }
     choix.push(dispo.splice(Math.min(i, dispo.length - 1), 1)[0]);
   }
+  if (choix.length < 3 && !choix.some(d => d.id === 'soin')) choix.push(DONS.find(d => d.id === 'soin'));
   G.offres = choix;
   G.offresT = G.t;
 }
@@ -141,18 +171,30 @@ function tirerOffres() {
 function nomChap(i) { return L(CHAPITRES[i].nom, CHAPITRES[i].nomEn); }
 function nomBoss(i) { return L(CHAPITRES[i].nomBoss, CHAPITRES[i].nomBossEn); }
 
-function nouvellePartie(tuto = false) {
-  G.partie = { ch: 0, salle: 0, niveau: 1, xp: 0, ames: 0, tues: 0, relances: 1, dons: {}, enAttente: 0, tuto };
+function nouvellePartie(mode = {}) {
+  if (mode === true) mode = { tuto: true };
+  const tuto = !!mode.tuto, quotidien = !!mode.quotidien, ch = mode.ch || 0;
+  G.partie = {
+    ch, salle: 0, total: tuto ? 1 : (quotidien ? NUIT_SALLES : NIVEAUX), quotidien, tuto, graine: mode.graine || Math.floor(Math.random() * 2e9),
+    niveau: 1, xp: 0, ames: 0, tues: 0, relances: 1, dons: {}, enAttente: 0, tirages: 0,
+  };
   G.tuto = tuto ? { etape: 0, t: 0, dist: 0 } : null;
-  // talents achetés (pas pendant le tutoriel)
-  const nt = id => (tuto ? 0 : nivTalent(id));
+  // talents achetés (ni dans le tutoriel, ni dans la Nuit du jour, pour que tout le monde soit à égalité)
+  const nt = id => (tuto || quotidien ? 0 : nivTalent(id));
   const pv = Math.round(150 * (1 + 0.08 * nt('vigueur')));
   G.partie.relances += nt('relance');
   G.partie.recolte = 0.1 * nt('recolte');
   G.heros = {
     x: ARW / 2, y: ARH - 18, r: 4, pv, pvMax: pv, vit: 82, cd: 0.3, face: 1, inv: 0, marche: 0, bouge: false,
-    s: { degats: 14 * (1 + 0.06 * nt('tranchant')), cadence: 1.6 * (1 + 0.05 * nt('agilite')), multi: 1, eventail: 0, arriere: 0, rebond: 0, percant: false, crit: 0.05, vol: 0, orbes: 0, armure: 1 - 0.04 * nt('armure') },
+    bouclierT: 0, immobile: 0, pluieT: 2, mobileCd: 0,
+    s: {
+      degats: 14 * (1 + 0.06 * nt('tranchant')), cadence: 1.6 * (1 + 0.05 * nt('agilite')), multi: 1, eventail: 0, arriere: 0, rebond: 0, percant: false,
+      crit: 0.05, vol: 0, orbes: 0, armure: 1 - 0.04 * nt('armure'),
+      feu: 0, givre: 0, foudre: 0, poison: 0, explosion: 0, division: false, chercheuse: false, concentration: 0, rage: 0, pluie: 0,
+      familiers: 0, oscar: false, mobile: false, esquive: 0, bouclier: 0, epines: 0,
+    },
   };
+  G.allies = [];
   if (!tuto) { sauve.parties++; sauver(); }
   G.scene = 'jeu';
   G.voile = 1;
@@ -161,45 +203,94 @@ function nouvellePartie(tuto = false) {
   if (nt('premier')) { G.partie.enAttente = 1; G.donDepart = true; G.voile = 0; ouvrirDon(); }
 }
 
-function entrerSalle(debutChap) {
+function typeSalle(p) {
+  if (p.tuto) return 'normale';
+  const n = p.salle + 1;
+  if (n === p.total) return 'boss';
+  if (n % 10 === 0) return 'champion';
+  if (n % 10 === 5) return 'sanctuaire';
+  return 'normale';
+}
+// numéro de salle ramené à un monde de 50 (la Nuit du jour en a 20)
+function niveauEq() { const p = G.partie; return Math.round((p.salle + 1) * NIVEAUX / p.total); }
+function difficulte() {
   const p = G.partie;
-  G.boss = p.salle === SALLES - 1;
-  const plan = p.tuto ? [] : (G.boss ? PLAN_BOSS : PLANS[Math.floor(Math.random() * PLANS.length)]);
+  if (p.tuto) return 0;
+  return Math.max(0, (niveauEq() - 1) / (NIVEAUX - 1)) * (p.quotidien ? 0.75 : 1);
+}
+function typesDispo() {
+  const C = CHAPITRES[G.partie.ch], n = niveauEq(), l = [];
+  for (const [des, types] of C.vagues) if (n >= des) for (const t of types) if (!l.includes(t)) l.push(t);
+  return l;
+}
+function championsSalle() {
+  const C = CHAPITRES[G.partie.ch], k = Math.max(0, Math.min(3, Math.floor(niveauEq() / 10) - 1));
+  return k === 3 ? [C.champions[3], C.champions[0]] : [C.champions[k]];
+}
+function rngSalle() { const p = G.partie; return aleaSeme(hash32(p.graine + (p.salle + 1) * 7919)); }
+function autelY() { return Math.round(ARH / 2); }
+
+function entrerSalle(debut) {
+  const p = G.partie;
+  G.typeSalle = typeSalle(p);
+  G.boss = G.typeSalle === 'boss' || G.typeSalle === 'champion';
+  const r = rngSalle();
+  const plan = p.tuto || G.typeSalle === 'sanctuaire' ? [] : (G.boss ? PLAN_BOSS : genererPlan(r));
   G.grille = creerGrille(plan);
-  G.graine = Math.floor(Math.random() * 1e9);
+  G.graine = Math.floor(r() * 1e9);
+  G.salleRng = r;
   G.lumieres = construireDecor(decorCnv, p.ch, G.grille, G.graine, OX, OY, LW, LH);
   G.ennemis = []; G.tirs = []; G.tirsE = []; G.ames = []; G.parts = []; G.nombres = []; G.coeurs = [];
-  G.nettoyee = false; G.apparus = false; G.porteT = 0; G.versSuivante = false;
-  G.attente = debutChap ? 1.8 : (G.boss ? 1.4 : 0.6);
+  G.chutes = []; G.eclairs = []; G.explosions = [];
+  G.nettoyee = false; G.apparus = false; G.porteT = 0; G.versSuivante = false; G.sanctuaire = null;
+  G.attente = debut ? 1.8 : (G.boss ? 1.4 : 0.6);
   const h = G.heros;
-  h.x = ARW / 2; h.y = ARH - 18; h.cd = 0.4; h.inv = 0;
+  h.x = ARW / 2; h.y = ARH - 18; h.cd = 0.4; h.inv = 0; h.pluieT = 2;
+  for (const a of G.allies) { a.x = h.x; a.y = h.y - 12; }
   inp.actif = false;
   if (p.tuto) { G.attente = 1e9; return; } // le tutoriel fait apparaître ses ennemis lui-même
-  if (debutChap) G.banniere = { t: 2.6, l1: () => L('CHAPITRE ', 'CHAPTER ') + (p.ch + 1), l2: () => nomChap(p.ch) };
-  else if (G.boss) G.banniere = { t: 2.4, l1: () => L('SALLE DU BOSS', 'BOSS ROOM'), l2: () => nomBoss(p.ch) };
-  const prog = p.ch * SALLES + p.salle;
-  if (prog > sauve.meilleur) { sauve.meilleur = prog; sauver(); }
+  if (G.typeSalle === 'sanctuaire') {
+    G.apparus = true; G.nettoyee = true; G.porteT = 0;
+    G.sanctuaire = { pris: false, phrase: Math.floor(r() * 4) };
+    G.banniere = { t: 2.2, l1: () => L('SANCTUAIRE', 'SANCTUARY'), l2: () => L('UN PEU DE REPOS', 'A MOMENT OF REST') };
+  } else if (debut) G.banniere = { t: 2.6, l1: () => (p.quotidien ? L('LA NUIT DU JOUR', 'NIGHT OF THE DAY') : L('MONDE ', 'WORLD ') + (p.ch + 1)), l2: () => nomChap(p.ch) };
+  else if (G.typeSalle === 'boss') G.banniere = { t: 2.4, l1: () => L('SALLE DU BOSS', 'BOSS ROOM'), l2: () => nomBoss(p.ch) };
+  else if (G.typeSalle === 'champion') {
+    const l = championsSalle();
+    G.banniere = { t: 2.4, l1: () => (l.length > 1 ? L('DEUX CHAMPIONS', 'TWO CHAMPIONS') : 'CHAMPION'), l2: () => nomChampion(l[0]) };
+  }
+  if (p.quotidien) { if (sauve.nuit && p.salle + 1 > sauve.nuit.salle) { sauve.nuit.salle = p.salle + 1; sauver(); } }
+  else { const m = sauve.mondes[p.ch]; if (p.salle + 1 > m.meilleur) { m.meilleur = p.salle + 1; sauver(); } }
 }
 
 function salleSuivante() {
   const p = G.partie;
   if (p.tuto) { finTuto(); return; }
-  if (G.boss) {
-    if (p.ch >= CHAPITRES.length - 1) { terminer(true); return; }
-    p.ch++; p.salle = 0;
-    G.heros.pv = Math.min(G.heros.pvMax, G.heros.pv + Math.round(G.heros.pvMax * 0.3));
-    entrerSalle(true);
-  } else {
-    p.salle++;
-    entrerSalle(false);
-  }
+  if (G.typeSalle === 'boss') { victoireMonde(); return; }
+  p.salle++;
+  entrerSalle(false);
+}
+
+function victoireMonde() {
+  const p = G.partie;
+  G.voile = 0; G.versSuivante = false;
+  if (p.quotidien) { terminer(true); return; }
+  const m = sauve.mondes[p.ch], premiere = !m.fini;
+  m.fini = true; sauver();
+  if (premiere) lancerDialogue('fin' + p.ch, 'monde', () => terminer(true));
+  else terminer(true);
 }
 
 function terminer(victoire) {
   const p = G.partie;
   const bonus = Math.round(p.ames * (p.recolte || 0));
-  sauve.ames += p.ames + bonus; sauver();
-  G.fin = { victoire, ch: p.ch, salle: p.salle, niveau: p.niveau, tues: p.tues, ames: p.ames, bonus };
+  sauve.ames += p.ames + bonus;
+  if (p.quotidien && sauve.nuit) Object.assign(sauve.nuit, { salle: p.salle + 1, niveau: p.niveau, tues: p.tues, victoire });
+  sauver();
+  G.fin = {
+    victoire, ch: p.ch, salle: p.salle, total: p.total, quotidien: p.quotidien, niveau: p.niveau, tues: p.tues, ames: p.ames, bonus,
+    nouveau: victoire && !p.quotidien && p.ch < CHAPITRES.length - 1 ? p.ch + 1 : null,
+  };
   G.scene = 'fin';
   G.voile = 0; G.versSuivante = false; // sinon l'écran restait noir après le dernier boss
   SFX.jouer(victoire ? 'victoire' : 'mortJoueur');
@@ -209,26 +300,53 @@ function terminer(victoire) {
 const TYPES = {
   squelette: { pv: 30, r: 5, vit: 14, contact: 10, xp: 4, vol: false },
   chauve: { pv: 16, r: 5, vit: 30, contact: 8, xp: 3, vol: true },
-  fantome: { pv: 26, r: 5, vit: 12, contact: 8, xp: 5, vol: true },
+  fantome: { pv: 26, r: 5, vit: 12, contact: 8, xp: 5, vol: true, distance: true },
   chevalier: { pv: 70, r: 6, vit: 11, contact: 14, xp: 7, vol: false },
+  archer: { pv: 22, r: 5, vit: 16, contact: 8, xp: 4, vol: false, distance: true },
+  gargouille: { pv: 45, r: 6, vit: 0, contact: 10, xp: 5, vol: false, distance: true },
+  crane: { pv: 22, r: 5, vit: 24, contact: 9, xp: 4, vol: true },
+  cranePetit: { pv: 8, r: 3, vit: 34, contact: 6, xp: 1, vol: true },
 };
-function multPv() { const p = G.partie; return (1 + 0.55 * p.ch) * (1 + 0.12 * p.salle); }
-function degE(b) { return Math.round(b * (1 + 0.3 * G.partie.ch)); }
+const NOMS_CHAMPIONS = {
+  squelette: ['SQUELETTE GÉANT', 'GIANT SKELETON'], chauve: ['CHAUVE-SOURIS GÉANTE', 'GIANT BAT'], fantome: ['GRAND SPECTRE', 'GREAT SPECTER'],
+  chevalier: ['CHEVALIER NOIR', 'BLACK KNIGHT'], archer: ['MAÎTRE ARCHER', 'MASTER ARCHER'], gargouille: ['GARGOUILLE ANCIENNE', 'ELDER GARGOYLE'],
+  crane: ['CRÂNE HURLANT', 'SCREAMING SKULL'],
+};
+function nomChampion(t) { const n = NOMS_CHAMPIONS[t] || ['CHAMPION', 'CHAMPION']; return L(n[0], n[1]); }
+function multPv() { const p = G.partie; return (1 + 0.3 * p.ch) * (1 + 3.2 * difficulte()); }
+
+function degE(b) { return Math.round(b * (1 + 0.15 * G.partie.ch) * (1 + 1.5 * difficulte())); }
 
 function creerEnnemi(type, x, y) {
   const T = TYPES[type], pv = Math.round(T.pv * multPv());
   return { type, x, y, r: T.r, pv, pvMax: pv, vit: T.vit, contact: T.contact, xp: T.xp, vol: T.vol, t: Math.random() * 0.8, mode: 'marche', apparition: 0.7, flash: 0, face: 1, alpha: 1, anim: Math.random() * 6, orbCd: 0 };
 }
+// champion : version géante d'un ennemi, avec une barre de vie comme un boss
+function creerChampion(type, x, y) {
+  const e = creerEnnemi(type, x, y), T = TYPES[type];
+  e.champion = true; e.boss = true; e.echelle = 2;
+  e.pv = e.pvMax = Math.round(T.pv * 8 * multPv());
+  e.r = Math.round(T.r * 1.7); e.vit = T.vit * 0.85; e.contact = Math.round(T.contact * 1.2); e.xp = 24; e.apparition = 1;
+  return e;
+}
+// élite : plus solide, entouré d'or, rapporte double
+function rendreElite(e) { e.elite = true; e.pv = e.pvMax = Math.round(e.pv * 2.2); e.contact = Math.round(e.contact * 1.3); e.xp *= 2; }
+
 function creerBoss(type) {
   const base = { nyctale: 500, gardien: 800, roi: 950 }[type];
   const pv = Math.round(base * multPv());
   return { type, boss: true, x: ARW / 2, y: 62, r: { nyctale: 12, gardien: 10, roi: 12 }[type], pv, pvMax: pv, contact: 16, xp: 40, vol: type === 'nyctale', t: 0, mode: 'intro', cycle: 0, apparition: 1.2, flash: 0, face: 1, alpha: 1, anim: 0, orbCd: 0 };
 }
 
-function caseLibre(distMin = 60) {
-  const h = G.heros;
+function vueDegagee(x0, y0, x1, y1) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4);
+  for (let i = 1; i < n; i++) if (solideTir(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+  return true;
+}
+function caseLibre(distMin = 60, r = Math.random) {
+  const h = G.heros, yMax = Math.max(10, AH - 8);
   for (let essai = 0; essai < 200; essai++) {
-    const tx = 1 + Math.floor(Math.random() * (AW - 2)), ty = 1 + Math.floor(Math.random() * 14);
+    const tx = 1 + Math.floor(r() * (AW - 2)), ty = 1 + Math.floor(r() * yMax);
     if (G.grille[ty][tx] !== '.') continue;
     const x = tx * TUILE + 5, y = ty * TUILE + 5;
     if (Math.hypot(x - h.x, y - h.y) < distMin) continue;
@@ -239,18 +357,37 @@ function caseLibre(distMin = 60) {
 }
 
 function apparaitre() {
-  const p = G.partie, C = CHAPITRES[p.ch];
-  if (G.boss) {
+  const p = G.partie, C = CHAPITRES[p.ch], r = G.salleRng || Math.random;
+  if (G.typeSalle === 'boss') {
     G.ennemis.push(creerBoss(C.boss));
     SFX.jouer('boss');
     G.secousse = 0.4;
+  } else if (G.typeSalle === 'champion') {
+    const l = championsSalle(), types = typesDispo();
+    l.forEach((type, i) => G.ennemis.push(creerChampion(type, l.length > 1 ? (i ? ARW * 0.72 : ARW * 0.28) : ARW / 2, 64)));
+    for (let i = Math.floor(difficulte() * 4); i > 0; i--) { const c = caseLibre(60, r); G.ennemis.push(creerEnnemi(types[Math.floor(r() * types.length)], c.x, c.y)); }
+    SFX.jouer('boss');
+    G.secousse = 0.3;
   } else {
-    const n = Math.min(8, 3 + Math.floor(p.salle * 0.8) + p.ch);
+    const types = typesDispo(), dif = difficulte();
+    let n = Math.min(11, 3 + Math.floor(dif * 6) + (p.ch ? 1 : 0)), liste = types, elite = 0.05 + dif * 0.2;
+    const volants = types.filter(t => TYPES[t].vol), tireurs = types.filter(t => TYPES[t].distance);
+    const lourds = types.filter(t => t === 'chevalier' || t === 'squelette' || t === 'gargouille');
+    // chaque salle a son ambiance : mêlée, essaim volant, tireurs, ou quelques costauds
+    const theme = Math.floor(r() * 6);
+    if (theme === 3 && volants.length) { liste = volants; n += 2; }
+    else if (theme === 4 && tireurs.length) liste = tireurs.concat(types.filter(t => !TYPES[t].distance).slice(0, 1));
+    else if (theme === 5 && lourds.length && dif > 0.15) { liste = lourds; n = Math.max(3, n - 2); elite += 0.2; }
+    let gargouilles = 0;
     for (let i = 0; i < n; i++) {
-      let type = C.ennemis[Math.floor(Math.random() * C.ennemis.length)];
-      if (type === 'chevalier' && Math.random() < 0.4) type = 'fantome';
-      const c = caseLibre();
-      G.ennemis.push(creerEnnemi(type, c.x, c.y));
+      let type = liste[Math.floor(r() * liste.length)];
+      if (type === 'gargouille' && ++gargouilles > 2) type = types.find(t => t !== 'gargouille') || type;
+      let c = caseLibre(60, r);
+      // une statue ne doit pas être cachée derrière un bloc : on la veut visible depuis l'entrée
+      for (let k = 0; type === 'gargouille' && k < 30 && !vueDegagee(c.x, c.y - 6, ARW / 2, ARH - 22); k++) c = caseLibre(60, r);
+      const e = creerEnnemi(type, c.x, c.y);
+      if (dif > 0.2 && r() < elite) rendreElite(e);
+      G.ennemis.push(e);
     }
     SFX.jouer('apparition');
   }
@@ -295,10 +432,23 @@ function cibleProche() {
   }
   return best;
 }
-function lancer(x, y, a) {
-  const h = G.heros, crit = Math.random() < h.s.crit;
-  G.tirs.push({ x, y, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, a, deg: h.s.degats * (crit ? 2 : 1), crit, rebond: h.s.rebond, percant: h.s.percant, touches: new Set(), vie: 2.2 });
+// bonus de dégâts du moment (rage, concentration)
+function bonusDegats() {
+  const h = G.heros;
+  let k = 1;
+  if (h.s.rage && h.pv < h.pvMax / 2) k += h.s.rage;
+  if (h.s.concentration) k += Math.min(h.s.concentration, h.immobile * 0.45);
+  return k;
 }
+function lancer(x, y, a, o = {}) {
+  const h = G.heros, crit = Math.random() < h.s.crit, v = o.v || 175;
+  G.tirs.push({
+    x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, deg: h.s.degats * bonusDegats() * (o.k || 1) * (crit ? 2 : 1), crit,
+    rebond: o.rebond !== undefined ? o.rebond : h.s.rebond, percant: o.percant !== undefined ? o.percant : h.s.percant,
+    touches: o.touches || new Set(), vie: o.vie || 2.2, sorte: o.sorte || 'dague', enfant: !!o.enfant, rot: 0,
+  });
+}
+
 function attaquer() {
   const h = G.heros, c = cibleProche();
   if (!c) return false;
@@ -330,18 +480,53 @@ function etincelles(x, y, col, n, vit = 40) {
   }
 }
 function blesser(e, deg, crit, son = 'touche') {
+  if (e.mort) return;
   e.pv -= deg; e.flash = 0.09;
   G.nombres.push({ x: e.x + (Math.random() - 0.5) * 6, y: centreY(e) - (e.boss ? 18 : 9), t: 0.7, txt: Math.round(deg) + (crit ? '!' : ''), col: crit ? '#ffd27a' : '#ffffff' });
-  SFX.jouer(crit ? 'crit' : son);
+  if (son || crit) SFX.jouer(crit ? 'crit' : son);
   etincelles(e.x, centreY(e), '#ffffff', 2, 30);
   if (e.pv <= 0) tuer(e);
 }
+// effets des dons quand une dague touche
+function effetsTouche(e, t) {
+  const h = G.heros;
+  if (h.s.feu) { e.feu = 2; e.feuDps = Math.max(e.feu > 0 && e.feuDps ? e.feuDps : 0, t.deg * h.s.feu); }
+  if (h.s.givre) e.gel = 1.5;
+  if (h.s.poison) { e.poison = Math.min(4 * h.s.poison, (e.poison || 0) + 1); e.poisonT = 3; }
+  if (h.s.foudre && Math.random() < h.s.foudre) foudroyer(e, t.deg * 0.6);
+  if (h.s.division && !t.enfant && t.sorte === 'dague') {
+    for (const s of [-0.55, 0.55]) lancer(t.x, t.y, t.a + s, { k: 0.5, sorte: 'mini', enfant: true, touches: new Set([e]), rebond: 0, percant: false, vie: 0.8 });
+  }
+}
+function foudroyer(src, deg) {
+  const autres = G.ennemis.filter(z => z !== src && !z.mort && z.apparition <= 0 && Math.hypot(z.x - src.x, z.y - src.y) < 75)
+    .sort((a, b) => Math.hypot(a.x - src.x, a.y - src.y) - Math.hypot(b.x - src.x, b.y - src.y)).slice(0, 2);
+  let de = src;
+  for (const z of autres) { G.eclairs.push({ x1: de.x, y1: centreY(de), x2: z.x, y2: centreY(z), t: 0.18 }); blesser(z, deg, false, 'foudre'); de = z; }
+}
+// dégâts qui durent (feu, poison) : un nombre toutes les demi-secondes
+function dot(e, d, col, dt) {
+  if (e.mort || d <= 0) return;
+  e.pv -= d; e.dotAcc = (e.dotAcc || 0) + d; e.dotN = (e.dotN || 0) + dt;
+  if (e.dotN > 0.5) {
+    if (e.dotAcc >= 1) G.nombres.push({ x: e.x + 4, y: centreY(e) - 8, t: 0.6, txt: String(Math.round(e.dotAcc)), col });
+    e.dotAcc = 0; e.dotN = 0;
+  }
+  if (e.pv <= 0) tuer(e);
+}
+function etats(e, dt) {
+  const h = G.heros, part = (col, vy) => G.parts.push({ x: e.x + (Math.random() - 0.5) * 8, y: centreY(e) + (Math.random() - 0.5) * 6, vx: 0, vy, t: 0.4, col, g: 0 });
+  if (e.feu > 0) { e.feu -= dt; dot(e, e.feuDps * dt, '#ffb347', dt); if (Math.random() < dt * 12) part(Math.random() < 0.5 ? '#ff7a2a' : '#ffd27a', -22); }
+  if (e.poisonT > 0) { e.poisonT -= dt; dot(e, e.poison * h.s.degats * 0.12 * dt, '#7dff6a', dt); if (e.poisonT <= 0) e.poison = 0; if (Math.random() < dt * 6) part('#7dff6a', -10); }
+  if (e.gel > 0) { e.gel -= dt; if (Math.random() < dt * 6) part('#bfe8ff', 6); }
+}
+
 function tuer(e) {
   if (e.mort) return;
   e.mort = true;
   const p = G.partie, h = G.heros, C = CHAPITRES[p.ch];
   p.tues++;
-  const cols = { squelette: '#e9e2c8', chauve: '#7a4a9a', fantome: C.suff === 'C' ? '#8affc1' : '#dfe8ff', chevalier: '#c5ccd8', nyctale: '#8a3a7a', gardien: '#c5ccd8', roi: '#e0d6aa' };
+  const cols = { squelette: '#e9e2c8', chauve: '#7a4a9a', fantome: C.suff === 'C' ? '#8affc1' : '#dfe8ff', chevalier: '#c5ccd8', archer: '#e9e2c8', gargouille: '#9a99aa', crane: '#cfc6a0', cranePetit: '#cfc6a0', nyctale: '#8a3a7a', gardien: '#c5ccd8', roi: '#e0d6aa' };
   for (let i = 0; i < (e.boss ? 40 : 12); i++) {
     const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * (e.boss ? 80 : 45);
     G.parts.push({ x: e.x, y: centreY(e), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0.4 + Math.random() * 0.5, col: cols[e.type] || '#ffffff', g: 90 });
@@ -351,18 +536,42 @@ function tuer(e) {
     G.ames.push({ x: e.x, y: e.y - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: Math.random() * 6, v: 0 });
   }
   if (h.s.vol > 0) h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * h.s.vol));
+  if (e.champion) h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * 0.15));
   if (!e.boss && Math.random() < 0.08) G.coeurs.push({ x: e.x, y: e.y, t: 0 });
-  const sons = { squelette: 'mortSquelette', chauve: 'mortChauve', fantome: 'mortFantome', chevalier: 'mortChevalier' };
+  // le crâne volant se brise en deux petits crânes
+  if (e.type === 'crane') for (const sgn of [-1, 1]) { const c = creerEnnemi('cranePetit', Math.max(6, Math.min(ARW - 6, e.x + sgn * 7)), e.y); c.apparition = 0.2; if (e.champion) c.pv = c.pvMax = c.pv * 3; G.ennemis.push(c); }
+  if (h.s.explosion) {
+    G.explosions.push({ x: e.x, y: centreY(e), t: 0.3 });
+    SFX.jouer('explosion');
+    const dg = h.s.degats * 0.6 * h.s.explosion;
+    for (const z of G.ennemis) if (z !== e && !z.mort && z.apparition <= 0 && Math.hypot(z.x - e.x, z.y - e.y) < 26) blesser(z, dg, false, null);
+  }
+  const sons = { squelette: 'mortSquelette', chauve: 'mortChauve', fantome: 'mortFantome', chevalier: 'mortChevalier', archer: 'mortSquelette', gargouille: 'mortChevalier', crane: 'mortSquelette', cranePetit: 'mortSquelette' };
   if (e.boss) {
     SFX.jouer('bossMort');
     G.secousse = 0.5;
-    for (const z of G.ennemis) if (!z.boss && !z.mort) { z.mort = true; etincelles(z.x, centreY(z), '#ffffff', 8); }
-    G.tirsE = [];
+    if (!G.ennemis.some(z => z.boss && !z.mort)) {
+      for (const z of G.ennemis) if (!z.boss && !z.mort) { z.mort = true; etincelles(z.x, centreY(z), '#ffffff', 8); }
+      G.tirsE = [];
+    }
   } else SFX.jouer(sons[e.type]);
 }
+
 function blesserHeros(d) {
   const h = G.heros;
-  if (h.inv > 0 || G.scene !== 'jeu') return;
+  if (h.inv > 0 || G.scene !== 'jeu') return false;
+  if (h.s.esquive && Math.random() < h.s.esquive) {
+    h.inv = 0.35;
+    G.nombres.push({ x: h.x, y: h.y - 24, t: 0.7, txt: L('ESQUIVE', 'DODGE'), col: '#cfe6ff', mot: true });
+    SFX.jouer('esquive');
+    return false;
+  }
+  if (h.s.bouclier && h.bouclierT <= 0) {
+    h.bouclierT = Math.max(3, 8 - 2 * (h.s.bouclier - 1)); h.inv = 0.5;
+    etincelles(h.x, h.y - 6, '#ff8a8a', 12, 50);
+    SFX.jouer('bouclier');
+    return true;
+  }
   d = Math.max(1, Math.round(d * (h.s.armure || 1)));
   h.pv -= d; h.inv = 0.8; G.secousse = 0.22;
   SFX.jouer('blesse');
@@ -372,6 +581,7 @@ function blesserHeros(d) {
     if (G.partie.tuto) h.pv = 1; // personne ne meurt pendant le tutoriel
     else { h.pv = 0; terminer(false); }
   }
+  return true;
 }
 
 // ------------------------------------------------------------------ IA
@@ -466,8 +676,48 @@ function iaEnnemi(e, dt) {
         if (e.t > 2.6) { e.mode = 'vise'; e.t = 0; e.ang = Math.atan2(dy, dx); }
       }
       break;
+    case 'archer':
+      if (e.mode === 'vise') {
+        e.ang = Math.atan2(h.y - 5 - (e.y - 8), dx);
+        if (e.t > 0.55) { tirE(e.x, e.y - 8, e.ang, 118, 'fleche', degE(11)); SFX.jouer('tirE'); e.mode = 'marche'; e.t = Math.random() * 0.6; }
+      } else {
+        // garde ses distances : recule si on approche, se rapproche si on fuit, tourne autour sinon
+        let vx = 0, vy = 0;
+        if (d < 55) { vx = -dx / d; vy = -dy / d; }
+        else if (d > 95) [vx, vy] = directionVers(e);
+        else { const sg = e.sens || (e.sens = Math.random() < 0.5 ? -1 : 1); vx = -dy / d * sg; vy = dx / d * sg; }
+        if (deplacer(e, vx * e.vit * dt, vy * e.vit * dt, false)) e.sens = -(e.sens || 1);
+        if (e.t > 2.1) { e.mode = 'vise'; e.t = 0; }
+      }
+      break;
+    case 'gargouille':
+      // statue : tire en croix, puis en diagonale
+      if (e.t > 2.4) {
+        e.t = 0; e.croix = !e.croix;
+        anneauE(e.x, e.y - 8, difficulte() > 0.5 ? 8 : 4, e.croix ? Math.PI / 4 : 0, 52, sorte, degE(10));
+        SFX.jouer('tirE');
+      }
+      break;
+    case 'crane':
+    case 'cranePetit': {
+      const vv = e.type === 'crane' ? 24 : 34, ruee = e.type === 'crane' ? 85 : 105;
+      if (e.mode === 'ruee') {
+        deplacer(e, e.vx * dt, e.vy * dt, true);
+        if (e.t > 0.4) { e.mode = 'erre'; e.t = 0; }
+      } else {
+        e.cap = (e.cap === undefined ? Math.random() * 6.28 : e.cap) + (Math.random() - 0.5) * 6 * dt;
+        if (deplacer(e, Math.cos(e.cap) * vv * dt + dx / d * 12 * dt, Math.sin(e.cap) * vv * dt + dy / d * 12 * dt, true)) e.cap += Math.PI;
+        if (e.t > (e.type === 'crane' ? 2.6 : 1.8)) { e.mode = 'ruee'; e.t = 0; e.vx = dx / d * ruee; e.vy = dy / d * ruee; SFX.jouer('charge'); }
+      }
+      break;
+    }
     default:
       iaBoss(e, dt, dx, dy, d);
+  }
+  // les champions lâchent en plus un anneau de tirs
+  if (e.champion) {
+    e.anneauT = (e.anneauT || 0) + dt;
+    if (e.anneauT > 3.4) { e.anneauT = 0; anneauE(e.x, centreY(e), 12, Math.random(), 50, sorte, degE(11)); SFX.jouer('tirE'); }
   }
   if (Math.abs(dx) > 1) e.face = dx < 0 ? -1 : 1;
 }
@@ -556,6 +806,32 @@ function iaBoss(e, dt, dx, dy, d) {
 }
 
 // ------------------------------------------------------------------ mise à jour
+function majAllies(dt, combat) {
+  const h = G.heros, voulu = h.s.familiers + (h.s.oscar ? 1 : 0);
+  while (G.allies.length < voulu) {
+    const oscar = h.s.oscar && !G.allies.some(a => a.oscar);
+    G.allies.push({ oscar, x: h.x, y: h.y - 12, cd: 0.5 + G.allies.length * 0.3, anim: Math.random() * 3 });
+  }
+  let n = 0;
+  for (const a of G.allies) {
+    a.anim += dt;
+    let tx, ty;
+    if (a.oscar) { tx = h.x - 13 * h.face; ty = h.y - 24; }
+    else { const ang = G.t * 1.6 + n * Math.PI; n++; tx = h.x + Math.cos(ang) * 15; ty = h.y - 17 + Math.sin(ang) * 5; }
+    const k = Math.min(1, dt * 6);
+    a.x += (tx - a.x) * k; a.y += (ty - a.y) * k;
+    if (!combat) continue;
+    a.cd -= dt;
+    if (a.cd > 0) continue;
+    let c = null, bd = 1e9;
+    for (const e of G.ennemis) { if (e.mort || e.apparition > 0 || e.alpha < 0.5) continue; const dd = Math.hypot(e.x - a.x, e.y - a.y); if (dd < bd) { bd = dd; c = e; } }
+    if (!c) { a.cd = 0.2; continue; }
+    const ang = Math.atan2(centreY(c) - a.y, c.x - a.x);
+    if (a.oscar) { lancer(a.x, a.y, ang, { k: 0.8, sorte: 'os', percant: true, rebond: 0, v: 125, vie: 1.6 }); a.cd = 1.6; SFX.jouer('os'); }
+    else { lancer(a.x, a.y, ang, { k: 0.4, sorte: 'mini', percant: false, rebond: 0, v: 160, vie: 1.2 }); a.cd = 0.9; }
+  }
+}
+
 function maj(dt) {
   const h = G.heros, p = G.partie;
   if (G.banniere) { G.banniere.t -= dt; if (G.banniere.t <= 0) G.banniere = null; }
@@ -568,6 +844,7 @@ function maj(dt) {
   }
   G.voile = Math.max(0, G.voile - dt * 2.6);
   if (!G.apparus) { G.attente -= dt; if (G.attente <= 0) apparaitre(); }
+  const combat = G.apparus && !G.nettoyee;
 
   // héros
   let mx = 0, my = 0;
@@ -589,12 +866,37 @@ function maj(dt) {
     h.marche += dt;
     if (Math.abs(mx) > 0.2) h.face = mx < 0 ? -1 : 1;
     h.cd = Math.max(h.cd, 0.12);
+    h.immobile = 0;
+    if (h.s.mobile && combat) { h.mobileCd -= dt; if (h.mobileCd <= 0) h.mobileCd = attaquer() ? 2 / h.s.cadence : 0.1; }
   } else {
+    h.immobile += dt;
     h.cd -= dt;
     if (h.cd <= 0) h.cd = attaquer() ? 1 / h.s.cadence : 0.05;
   }
   h.inv = Math.max(0, h.inv - dt);
+  h.bouclierT = Math.max(0, h.bouclierT - dt);
   if (G.nettoyee && h.y < -3 && !G.versSuivante) { G.versSuivante = true; SFX.jouer('salle'); }
+  if (G.sanctuaire && !G.sanctuaire.pris && Math.hypot(h.x - ARW / 2, h.y - autelY()) < 14) { G.scene = 'sanctuaire'; inp.actif = false; SFX.jouer('choix'); return; }
+
+  // compagnons et pluie de lames
+  majAllies(dt, combat);
+  if (h.s.pluie && combat) {
+    h.pluieT -= dt;
+    if (h.pluieT <= 0) {
+      h.pluieT = Math.max(2, 4.5 - h.s.pluie);
+      const cibles = G.ennemis.filter(z => !z.mort && z.apparition <= 0);
+      for (let k = 0; k < 3 && cibles.length; k++) { const z = cibles[Math.floor(Math.random() * cibles.length)]; G.chutes.push({ x: z.x + (Math.random() - 0.5) * 8, y: z.y + (Math.random() - 0.5) * 6, t: 0.45 }); }
+    }
+  }
+  for (const c of G.chutes) {
+    c.t -= dt;
+    if (c.t <= 0 && !c.fait) {
+      c.fait = true;
+      for (const z of G.ennemis) if (!z.mort && z.apparition <= 0 && Math.hypot(z.x - c.x, z.y - c.y) < 11) blesser(z, h.s.degats * bonusDegats(), false);
+      etincelles(c.x, c.y - 2, '#dfe6ff', 6);
+    }
+  }
+  G.chutes = G.chutes.filter(c => c.t > -0.12);
 
   // ennemis
   champT -= dt;
@@ -602,8 +904,12 @@ function maj(dt) {
   for (const e of G.ennemis) {
     e.flash = Math.max(0, e.flash - dt); e.orbCd = Math.max(0, e.orbCd - dt);
     if (e.apparition > 0) { e.apparition -= dt; continue; }
-    iaEnnemi(e, dt);
-    if (e.alpha >= 0.5 && Math.hypot(e.x - h.x, e.y - h.y) < e.r + h.r) blesserHeros(degE(e.contact));
+    etats(e, dt);
+    if (e.mort) continue;
+    iaEnnemi(e, e.gel > 0 ? dt * (1 - h.s.givre) : dt);
+    if (e.alpha >= 0.5 && Math.hypot(e.x - h.x, e.y - h.y) < e.r + h.r) {
+      if (blesserHeros(degE(e.contact)) && h.s.epines) blesser(e, h.s.degats * h.s.epines, false);
+    }
   }
   for (let i = 0; i < G.ennemis.length; i++) for (let j = i + 1; j < G.ennemis.length; j++) {
     const a = G.ennemis[i], b = G.ennemis[j];
@@ -614,7 +920,23 @@ function maj(dt) {
 
   // tirs du héros
   for (const t of G.tirs) {
-    t.vie -= dt;
+    t.vie -= dt; t.rot += dt * 14;
+    if (h.s.chercheuse && t.sorte !== 'os') {
+      let best = null, bd = 70;
+      for (const e of G.ennemis) {
+        if (e.mort || e.apparition > 0 || e.alpha < 0.5 || t.touches.has(e)) continue;
+        const dd = Math.hypot(e.x - t.x, centreY(e) - t.y);
+        if (dd < bd) { bd = dd; best = e; }
+      }
+      if (best) {
+        const v = Math.hypot(t.vx, t.vy);
+        let da = Math.atan2(centreY(best) - t.y, best.x - t.x) - t.a;
+        while (da > Math.PI) da -= 2 * Math.PI;
+        while (da < -Math.PI) da += 2 * Math.PI;
+        t.a += Math.max(-4 * dt, Math.min(4 * dt, da));
+        t.vx = Math.cos(t.a) * v; t.vy = Math.sin(t.a) * v;
+      }
+    }
     const nx = t.x + t.vx * dt, ny = t.y + t.vy * dt;
     if (solideTir(nx, ny)) {
       if (t.rebond > 0) {
@@ -632,6 +954,7 @@ function maj(dt) {
       if (e.apparition > 0 || e.alpha < 0.5 || e.mort || t.touches.has(e)) continue;
       if (Math.hypot(e.x - t.x, centreY(e) - t.y) < e.r + 3) {
         blesser(e, t.deg, t.crit);
+        effetsTouche(e, t);
         t.touches.add(e);
         if (!t.percant) { t.vie = 0; break; }
       }
@@ -695,7 +1018,7 @@ function maj(dt) {
   }
   G.coeurs = G.coeurs.filter(c => !c.pris && c.t < 12);
   const lireOscar = p.tuto && G.tuto.etape === 2 && G.tuto.t < 3; // laisse le temps de lire avant les dons
-  if (G.nettoyee && G.ames.length === 0 && p.enAttente > 0 && !lireOscar) ouvrirDon();
+  if (G.nettoyee && G.ames.length === 0 && p.enAttente > 0 && !lireOscar && G.scene === 'jeu') ouvrirDon();
   if (p.tuto) majTuto(dt);
   majEffets(dt);
 }
@@ -705,9 +1028,13 @@ function majEffets(dt) {
   G.parts = G.parts.filter(q => q.t > 0);
   for (const n of G.nombres) { n.t -= dt; n.y -= 16 * dt; }
   G.nombres = G.nombres.filter(n => n.t > 0);
+  for (const z of G.eclairs) z.t -= dt;
+  G.eclairs = G.eclairs.filter(z => z.t > 0);
+  for (const x of G.explosions) x.t -= dt;
+  G.explosions = G.explosions.filter(x => x.t > 0);
 }
 
-function besoinXp(niv) { return 6 + niv * 5; }
+function besoinXp(niv) { return 5 + niv * 4; }
 
 // ------------------------------------------------------------------ tutoriel
 // Oscar, un crâne bavard, explique le jeu en trois gestes. On peut passer à tout moment.
@@ -717,11 +1044,13 @@ const TUTO = [
   { fr: 'BRAVO ! SES ÂMES FILENT VERS TOI. ASSEZ D\'ÂMES = UN NIVEAU = UN DON.', en: 'NICE! ITS SOULS FLY TO YOU. ENOUGH SOULS = A LEVEL = A SKILL.' },
   { fr: 'LA PORTE EST OUVERTE, FILE ! ET NE MEURS PAS TROP VITE, J\'AI HORREUR DES ADIEUX.', en: 'THE DOOR IS OPEN, GO! AND DON\'T DIE TOO FAST, I HATE GOODBYES.' },
 ];
-function lancerTuto() { nouvellePartie(true); }
+function lancerTuto() { nouvellePartie({ tuto: true }); }
+
 function finTuto() {
   sauve.tuto = true; sauver();
-  nouvellePartie();
+  lancerMonde(0);
 }
+
 function etapeTuto(n) { G.tuto.etape = n; G.tuto.t = 0; SFX.jouer('ui'); }
 function majTuto(dt) {
   const T = G.tuto, h = G.heros;
@@ -845,10 +1174,23 @@ function panneau(x, y, w, h, bord = '#3b3358', fond = '#14101f') {
   ctx.fillStyle = fond; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
 }
 
-function dessinerSprite(sp, x, y, face, blanc, alpha = 1) {
+function dessinerSprite(sp, x, y, face, blanc, alpha = 1, ech = 1) {
   ctx.globalAlpha = alpha;
   const img = blanc ? (face < 0 ? sp.bf : sp.bn) : (face < 0 ? sp.f : sp.n);
-  ctx.drawImage(img, Math.round(x), Math.round(y));
+  if (ech === 1) ctx.drawImage(img, Math.round(x), Math.round(y));
+  else ctx.drawImage(img, Math.round(x), Math.round(y), img.width * ech, img.height * ech);
+  ctx.globalAlpha = 1;
+}
+// trait en pixels, un peu tremblé (éclairs)
+function lignePix(x0, y0, x1, y1, col, a = 1) {
+  ctx.globalAlpha = a; ctx.fillStyle = col;
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 2));
+  let ox = 0, oy = 0;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    if (i % 4 === 0) { const k = Math.sin(t * Math.PI) * 4; ox = (Math.random() - 0.5) * k; oy = (Math.random() - 0.5) * k; }
+    ctx.fillRect(Math.round(x0 + (x1 - x0) * t + ox), Math.round(y0 + (y1 - y0) * t + oy), 1, 1);
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -860,6 +1202,10 @@ function spriteDe(e) {
     case 'chauve': return SP[(ailes ? 'chauve2' : 'chauve') + s];
     case 'fantome': return SP['fantome' + (s === 'C' ? 'C' : 'B')];
     case 'chevalier': return SP.chevalier;
+    case 'archer': return SP['archer' + (s === 'C' ? 'C' : 'A')];
+    case 'gargouille': return SP.gargouille;
+    case 'crane': return SP.craneVol;
+    case 'cranePetit': return SP.craneVolP;
     case 'nyctale': return ailes ? SP.bossNyctale2 : SP.bossNyctale;
     case 'gardien': return SP.bossGardien;
     case 'roi': return SP.bossRoi;
@@ -917,13 +1263,36 @@ function dessinerDecorVivant() {
     if (!G.nettoyee) { ctx.fillStyle = '#5a1020'; ctx.fillRect(mx - 3, OY - 12, 6, 5); ctx.fillStyle = '#c23040'; ctx.fillRect(mx - 2, OY - 11, 4, 3); }
   }
   if (G.nettoyee) {
-    ctx.globalAlpha = 0.25 + 0.15 * Math.sin(G.t * 4);
-    ctx.fillStyle = C.accent; ctx.fillRect(mx - 8, OY - 20, 17, 20);
+    // la lumière remplit l'ouverture de la porte (même arche que le cadre) et déborde un peu sur le sol
+    const pulse = 0.8 + 0.2 * Math.sin(G.t * 4);
+    ctx.globalAlpha = 0.38 * pulse;
+    arche(ctx, mx, OY - 24, 22, 24, (i, j, d) => (d(9) ? C.accent : null));
+    ctx.fillStyle = C.accent;
+    for (let j = 0; j < 10; j++) {
+      ctx.globalAlpha = (0.2 - j * 0.019) * pulse;
+      const e = Math.floor(j / 2);
+      ctx.fillRect(mx - 9 - e, OY + j, 19 + e * 2, 1);
+    }
     ctx.globalAlpha = 1;
     const fy = OY + 6 + Math.round(Math.sin(G.t * 6) * 2);
     ctx.fillStyle = C.accent;
     ctx.fillRect(mx, fy, 1, 1); ctx.fillRect(mx - 1, fy + 1, 3, 1); ctx.fillRect(mx - 2, fy + 2, 5, 1); ctx.fillRect(mx, fy + 3, 1, 3);
   }
+}
+
+function dessinerAutel() {
+  const ax = OX + ARW / 2, ay = OY + autelY();
+  ctx.fillStyle = '#000'; ctx.globalAlpha = 0.3; ctx.fillRect(ax - 12, ay + 5, 25, 3); ctx.globalAlpha = 1;
+  ctx.fillStyle = '#4a4458'; ctx.fillRect(ax - 10, ay - 4, 21, 9);
+  ctx.fillStyle = '#7a7290'; ctx.fillRect(ax - 11, ay - 7, 23, 4);
+  ctx.fillStyle = '#9a94b0'; ctx.fillRect(ax - 11, ay - 7, 23, 1);
+  ctx.fillStyle = '#2e2a3a'; ctx.fillRect(ax - 10, ay + 4, 21, 1);
+  ctx.globalAlpha = 0.55 + 0.35 * Math.sin(G.t * 3); ctx.fillStyle = '#7fffb0';
+  ctx.fillRect(ax, ay - 2, 1, 5); ctx.fillRect(ax - 2, ay - 1, 5, 1);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#e9e2c8'; ctx.fillRect(ax - 9, ay - 12, 2, 5); ctx.fillRect(ax + 8, ay - 12, 2, 5);
+  flamme(ax - 8, ay - 14, false); flamme(ax + 9, ay - 14, false);
+  if (!G.sanctuaire.pris) ctx.drawImage(SP.crane3.n, ax - 7, ay - 32 + Math.round(Math.sin(G.t * 2.5) * 2));
 }
 
 function dessinerMonde() {
@@ -933,6 +1302,7 @@ function dessinerMonde() {
   ctx.save(); ctx.translate(sx, sy);
   ctx.drawImage(decorCnv, 0, 0);
   dessinerDecorVivant();
+  if (G.sanctuaire) dessinerAutel();
   // âmes au sol
   for (const a of G.ames) {
     const x = OX + a.x, y = OY + a.y - (G.nettoyee ? 0 : Math.round(Math.sin(a.t * 4) * 1.5));
@@ -943,6 +1313,13 @@ function dessinerMonde() {
   for (const c of G.coeurs) {
     if (c.t > 9 && Math.floor(c.t * 8) % 2) continue;
     ctx.drawImage(SP.coeur.n, Math.round(OX + c.x - 3), Math.round(OY + c.y - 4 - Math.abs(Math.sin(c.t * 3)) * 2));
+  }
+  // ombres des lames qui vont tomber
+  for (const c of G.chutes) if (c.t > 0) {
+    const k = 1 - c.t / 0.45, w = Math.round(4 + 6 * k);
+    ctx.globalAlpha = 0.25 + 0.35 * k; ctx.fillStyle = '#000';
+    ctx.fillRect(Math.round(OX + c.x - w / 2), Math.round(OY + c.y), w, 2);
+    ctx.globalAlpha = 1;
   }
   // cercles d'apparition et visées
   for (const e of G.ennemis) {
@@ -971,19 +1348,47 @@ function dessinerMonde() {
       dessinerSprite(sp, OX + h.x - 7, OY + h.y - 14 + (h.bouge ? 0 : Math.round(Math.sin(G.t * 3) * 0.6)), h.face, false);
       continue;
     }
-    const sp = spriteDe(e);
-    const flotte = e.vol ? 6 + Math.round(Math.sin(e.anim * 5) * 1.5) : 0;
-    ombre(OX + e.x, OY + e.y + e.r - 2, Math.max(8, Math.round(sp.w * 0.7)));
-    const sx2 = OX + e.x - sp.w / 2, sy2 = OY + e.y + e.r - sp.h - flotte;
-    if (e.boss && e.mode === 'intro') ctx.globalAlpha = Math.min(1, e.t);
-    dessinerSprite(sp, sx2, sy2, e.face, false, e.alpha * (e.boss && e.mode === 'intro' ? Math.min(1, e.t + 0.1) : 1));
-    if (e.flash > 0) dessinerSprite(sp, sx2, sy2, e.face, true, 0.85 * e.alpha);
-    if (!e.boss && e.pv < e.pvMax) barre(OX + e.x - 5, sy2 - 4, 10, e.pv / e.pvMax, '#e0303f');
+    const sp = spriteDe(e), ech = e.echelle || 1;
+    const fl = e.vol ? (6 + Math.round(Math.sin(e.anim * 5) * 1.5)) * ech : 0;
+    ombre(OX + e.x, OY + e.y + e.r - 2, Math.max(8, Math.round(sp.w * ech * 0.7)));
+    const sx2 = OX + e.x - sp.w * ech / 2, sy2 = OY + e.y + e.r - sp.h * ech - fl;
+    const alpha = e.alpha * (e.boss && e.mode === 'intro' ? Math.min(1, e.t + 0.1) : 1);
+    if (e.elite) {
+      // contour doré des élites
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) dessinerSprite(sp, sx2 + ox, sy2 + oy, e.face, true, 0.5 * alpha, ech);
+      if (Math.random() < 0.06) G.parts.push({ x: e.x + (Math.random() - 0.5) * 10, y: centreY(e) - 4, vx: 0, vy: -12, t: 0.5, col: '#ffd27a', g: 0 });
+    }
+    dessinerSprite(sp, sx2, sy2, e.face, false, alpha, ech);
+    if (e.flash > 0) dessinerSprite(sp, sx2, sy2, e.face, true, 0.85 * e.alpha, ech);
+    else if (e.gel > 0) dessinerSprite(sp, sx2, sy2, e.face, true, 0.22 * e.alpha, ech);
+    if (!e.boss && e.pv < e.pvMax) barre(OX + e.x - 5, sy2 - 4, 10, e.pv / e.pvMax, e.elite ? '#ffb347' : '#e0303f');
   }
+  // compagnons
+  for (const a of G.allies) {
+    const sp = a.oscar ? SP.craneAmi : (Math.floor(a.anim * 9) % 2 ? SP.chauveAmi2 : SP.chauveAmi);
+    ctx.drawImage(sp.n, Math.round(OX + a.x - sp.w / 2), Math.round(OY + a.y - sp.h / 2 + (a.oscar ? Math.sin(a.anim * 3) * 1.5 : 0)));
+  }
+  // bouclier de sang prêt
+  if (h.s.bouclier && h.bouclierT <= 0) {
+    const b = SP.bouclierAura;
+    ctx.globalAlpha = 0.55 + 0.3 * Math.sin(G.t * 4);
+    ctx.drawImage(b, Math.round(OX + h.x - b.width / 2), Math.round(OY + h.y - 6 - b.height / 2));
+    ctx.globalAlpha = 1;
+  }
+  // concentration : l'air vibre autour du héros immobile
+  if (h.s.concentration && h.immobile > 0.4 && Math.random() < 0.35) G.parts.push({ x: h.x + (Math.random() - 0.5) * 12, y: h.y - Math.random() * 8, vx: 0, vy: -18, t: 0.5, col: '#e06aff', g: 0 });
   // tirs du héros
   for (const t of G.tirs) {
+    const x = Math.round(OX + t.x), y = Math.round(OY + t.y);
+    if (t.sorte === 'os') { ctx.save(); ctx.translate(x, y); ctx.rotate(t.rot); ctx.drawImage(SP.os.n, -2, -1); ctx.restore(); continue; }
+    if (t.sorte === 'mini') {
+      ctx.globalAlpha = 0.4; ctx.fillStyle = '#bfe0ff';
+      ctx.fillRect(Math.round(x - Math.cos(t.a) * 3), Math.round(y - Math.sin(t.a) * 3), 1, 1);
+      ctx.globalAlpha = 1; ctx.fillStyle = t.crit ? '#ffd27a' : '#ffffff'; ctx.fillRect(x, y, 2, 2);
+      continue;
+    }
     ctx.save();
-    ctx.translate(Math.round(OX + t.x), Math.round(OY + t.y));
+    ctx.translate(x, y);
     ctx.rotate(t.a + Math.PI / 2);
     ctx.globalAlpha = 0.25; ctx.fillStyle = '#dfe6ff'; ctx.fillRect(0, 3, 1, 8); ctx.globalAlpha = 1;
     ctx.drawImage(t.crit ? SP.dague.bn : SP.dague.n, -1, -3);
@@ -1002,12 +1407,26 @@ function dessinerMonde() {
       ctx.drawImage(SP.lame.n, Math.round(OX + h.x + Math.cos(a) * 16 - 1), Math.round(OY + h.y - 5 + Math.sin(a) * 16 - 1));
     }
   }
+  // lames qui tombent du ciel (pointe en bas)
+  for (const c of G.chutes) if (c.t > 0) {
+    ctx.save(); ctx.translate(Math.round(OX + c.x), Math.round(OY + c.y - 4 - c.t * 160)); ctx.scale(1, -1);
+    ctx.drawImage(SP.dague.n, -1, -3); ctx.restore();
+  }
+  // éclairs et explosions
+  for (const z of G.eclairs) lignePix(OX + z.x1, OY + z.y1, OX + z.x2, OY + z.y2, '#fff6a0', Math.min(1, z.t / 0.12));
+  for (const x of G.explosions) { const k = 1 - x.t / 0.3; disquePix(ctx, OX + x.x, OY + x.y, 6 + 18 * k, '#ffb347', 0.55 * (1 - k), 3 + 16 * k); }
   // tirs ennemis
   for (const b of G.tirsE) {
     const x = Math.round(OX + b.x), y = Math.round(OY + b.y);
     if (b.sorte === 'os') {
       ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot);
       ctx.drawImage(G.partie.ch === 2 ? SP.osC.n : SP.os.n, -2, -1); ctx.restore();
+    } else if (b.sorte === 'fleche') {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(b.vy, b.vx));
+      ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-5, 0, 6, 1);
+      ctx.fillStyle = '#dfe6ff'; ctx.fillRect(1, -1, 2, 3);
+      ctx.fillStyle = '#c23040'; ctx.fillRect(-6, -1, 1, 3);
+      ctx.restore();
     } else {
       const k = b.sorte === 'orbeV' ? 'Vert' : (b.sorte === 'orbeO' ? 'Or' : 'Rouge');
       ctx.drawImage(SP['orbe' + k + 'Halo'], x - 5, y - 5);
@@ -1021,7 +1440,10 @@ function dessinerMonde() {
   // barre de vie du héros
   barre(OX + h.x - 8, OY + h.y - 20, 16, h.pv / h.pvMax, '#4ccf6a');
   mini(ctx, Math.ceil(h.pv), OX + h.x, OY + h.y - 26, '#c8ffd2');
-  for (const n of G.nombres) { ctx.globalAlpha = Math.min(1, n.t * 3); mini(ctx, n.txt, OX + n.x, OY + n.y, n.col); }
+  for (const n of G.nombres) {
+    ctx.globalAlpha = Math.min(1, n.t * 3);
+    if (n.mot) texte(ctx, n.txt, OX + n.x, OY + n.y - 3, n.col, 1, 'c'); else mini(ctx, n.txt, OX + n.x, OY + n.y, n.col);
+  }
   ctx.globalAlpha = 1;
   ctx.restore();
   if (C.obscur) dessinerObscurite();
@@ -1029,6 +1451,7 @@ function dessinerMonde() {
 
 const BAYER = [0, 0.5, 0.75, 0.25];
 function dessinerObscurite() {
+  if (!noirV) return;
   const gw = noirCnv.width, gh = noirCnv.height, v = noirV, h = G.heros;
   v.fill(1);
   const ajout = (lx, ly, r) => {
@@ -1051,6 +1474,10 @@ function dessinerObscurite() {
   }
   if (h.s.orbes > 0) ajout(OX + h.x, OY + h.y - 5, 24);
   if (G.nettoyee) ajout(OX + ARW / 2, OY - 6, 22);
+  if (G.sanctuaire) ajout(OX + ARW / 2, OY + autelY() - 8, 46);
+  for (const a of G.allies) ajout(OX + a.x, OY + a.y, 12);
+  for (const c of G.chutes) ajout(OX + c.x, OY + c.y, 10);
+  for (const x of G.explosions) ajout(OX + x.x, OY + x.y, 28);
   const lim = Math.ceil((ST + HUDH) / 2), d = noirImg.data;
   const niveaux = [0, 70, 140, 205];
   for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
@@ -1078,8 +1505,9 @@ function dessinerHud() {
   G.ui.push({ x: 0, y: 0, w: 26, h: y0 + 22, fn: () => { G.scene = 'pause'; inp.actif = false; SFX.jouer('ui'); } });
   if (p.tuto) texte(ctx, L('TUTORIEL', 'TUTORIAL'), LW / 2, y0 + 7, '#b9b2d6', 1, 'c');
   else {
-    texte(ctx, nomChap(p.ch), LW / 2, y0 + 3, '#b9b2d6', 1, 'c');
-    texte(ctx, G.boss ? 'BOSS' : L('SALLE ', 'ROOM ') + (p.salle + 1) + '/' + (SALLES - 1), LW / 2, y0 + 12, G.boss ? '#ff6a5a' : '#f2eefc', 1, 'c');
+    texte(ctx, p.quotidien ? L('NUIT DU JOUR', 'NIGHT OF THE DAY') : nomChap(p.ch), LW / 2, y0 + 3, '#b9b2d6', 1, 'c');
+    const ts = G.typeSalle, rouge = ts === 'boss' || ts === 'champion';
+    texte(ctx, ts === 'boss' ? 'BOSS' : (ts === 'champion' ? 'CHAMPION' : L('SALLE ', 'ROOM ') + (p.salle + 1) + '/' + p.total), LW / 2, y0 + 12, rouge ? '#ff6a5a' : (ts === 'sanctuaire' ? '#7fffb0' : '#f2eefc'), 1, 'c');
   }
   const ws = largeurTexte(String(p.ames)), saut = G.bump > 0 ? -Math.round(Math.sin(G.bump / 0.22 * Math.PI) * 2) : 0;
   texte(ctx, String(p.ames), LW - 5, y0 + 12 + saut, G.bump > 0 ? '#bfe0ff' : '#f2eefc', 1, 'd');
@@ -1092,10 +1520,10 @@ function dessinerHud() {
   const f = Math.round((bw - 2) * Math.min(1, p.xp / besoinXp(p.niveau)));
   ctx.fillStyle = C.accent; ctx.fillRect(bx + 1, y0 + 22, f, 5);
   ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.35; ctx.fillRect(bx + 1, y0 + 22, f, 1); ctx.globalAlpha = 1;
-  const boss = G.ennemis.find(e => e.boss);
+  const boss = G.ennemis.find(e => e.boss && !e.mort);
   if (boss) {
     const by = OY - MURH + 3;
-    texte(ctx, nomBoss(p.ch), LW / 2, by, '#ffd27a', 1, 'c');
+    texte(ctx, boss.champion ? nomChampion(boss.type) : nomBoss(p.ch), LW / 2, by, '#ffd27a', 1, 'c');
     const w = ARW - 20, x = OX + 10;
     ctx.fillStyle = '#d9a441'; ctx.fillRect(x - 1, by + 10, w + 2, 6);
     ctx.fillStyle = '#07050c'; ctx.fillRect(x, by + 11, w, 4);
@@ -1135,19 +1563,16 @@ function voile(a) { ctx.globalAlpha = a; ctx.fillStyle = '#07050c'; ctx.fillRect
 
 function dessinerDon() {
   const p = G.partie, t0 = G.t - (G.offresT || 0);
-  voile(Math.min(0.8, G.sceneT * 4));
-  const w = Math.min(LW - 10, 152), x = Math.floor((LW - w) / 2);
-  // les cartes sont posées en bas de l'écran, à portée du pouce
-  const cartes = G.offres.map(d => { const lignes = couper(descDon(d), w - 40); return { d, lignes, h: Math.max(44, 27 + lignes.length * 9) }; });
-  const total = cartes.reduce((s, c) => s + c.h + 6, 0) + 4 + 18;
-  // entre le centre de l'écran et le bas : à portée du pouce sans être collé au bord
-  const yCentre = Math.round((LH - total) / 2 + 17), yBas = LH - SB - 14 - total;
-  let y = Math.max(ST + 64, Math.round(yCentre * 0.45 + yBas * 0.55));
-  const yt = y - 34;
-  avec(0, () => texte(ctx, G.donDepart ? L('GRIMOIRE', 'GRIMOIRE') : L('NIVEAU ', 'LEVEL ') + p.niveau, LW / 2, yt + flotte(2.5, 1.5), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
-  avec(1, () => texte(ctx, L('CHOISIS UN DON', 'CHOOSE A SKILL'), LW / 2, yt + 20, '#f2eefc', 1, 'c'), G.sceneT);
+  voile(Math.min(0.82, G.sceneT * 4));
+  const w = Math.min(LW - 28, 134), x = Math.floor((LW - w) / 2);
+  const cartes = G.offres.map(d => { const lignes = couper(descDon(d), w - 38); return { d, lignes, h: Math.max(36, 23 + lignes.length * 9) }; });
+  const total = cartes.reduce((t, c) => t + c.h + 5, 0) + 4 + 16;
+  let y = Math.max(ST + 64, Math.round((LH - total) / 2 + 14));
+  const yt = y - 32;
+  avec(0, () => texte(ctx, G.donDepart ? 'GRIMOIRE' : L('NIVEAU ', 'LEVEL ') + p.niveau, LW / 2, yt + flotte(2.5, 1.5), '#e3b44c', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
+  avec(1, () => texte(ctx, L('CHOISIS UN DON', 'CHOOSE A SKILL'), LW / 2, yt + 19, '#f2eefc', 1, 'c'), G.sceneT);
   cartes.forEach(({ d, lignes, h }, i) => {
-    const R = RARETES[d.rare];
+    const R = RARETES[d.rare], deja = p.dons[d.id] || 0;
     const cle = 'don' + i, bas = appuye(cle), yy = y + (bas ? 1 : 0);
     avec(i + 2, () => {
       let bord = R.col;
@@ -1158,18 +1583,18 @@ function dessinerDon() {
       ctx.fillStyle = R.col; ctx.fillRect(x + 4, yy + 4, 28, 1); ctx.fillRect(x + 4, yy + 31, 28, 1); ctx.fillRect(x + 4, yy + 4, 1, 28); ctx.fillRect(x + 31, yy + 4, 1, 28);
       const ic = SP.icones[d.id];
       ctx.drawImage(ic.n, Math.round(x + 18 - ic.w / 2), Math.round(yy + 18 - ic.h / 2) + flotte(3, 1.5, i * 1.3));
-      texte(ctx, L(R.nom, R.nomEn) + ((p.dons[d.id] || 0) ? ' · ' + ((p.dons[d.id] || 0) + 1) : ''), x + 37, yy + 4, R.col, 1);
-      texte(ctx, nomDon(d), x + 37, yy + 13, '#ffffff', 1);
-      lignes.forEach((l, k) => texte(ctx, l, x + 37, yy + 23 + k * 9, '#c9c3e0', 1, 'g', null));
+      if (deja) mini(ctx, String(deja + 1), x + 28, yy + 27, '#ffd27a');
+      texte(ctx, nomDon(d), x + 36, yy + 4, '#ffffff', 1);
+      lignes.forEach((l, k) => texte(ctx, l, x + 36, yy + 14 + k * 9, '#c9c3e0', 1, 'g', null));
     }, t0, 'x', i % 2 ? -1 : 1);
     G.ui.push({ x, y, w, h, fn: () => choisirDon(d), cle });
-    y += h + 6;
+    y += h + 5;
   });
-  y += 4;
+  y += 2;
   const yr = y;
   avec(5, () => {
-    if (p.relances > 0) bouton(L('RELANCER (' + p.relances + (p.relances > 1 ? ' GRATUITES)' : ' GRATUITE)'), 'REROLL (' + p.relances + ' FREE)'), x + 10, yr, w - 20, 18, 'sombre', () => { p.relances--; tirerOffres(); });
-    else texte(ctx, L('PLUS DE RELANCE POUR CETTE PARTIE', 'NO REROLL LEFT THIS RUN'), LW / 2, yr + 5, '#6b6798', 1, 'c', null);
+    if (p.relances > 0) bouton(L('RELANCER (' + p.relances + (p.relances > 1 ? ' GRATUITES)' : ' GRATUITE)'), 'REROLL (' + p.relances + ' FREE)'), x + 8, yr, w - 16, 16, 'sombre', () => { p.relances--; tirerOffres(); });
+    else texte(ctx, L('PLUS DE RELANCE', 'NO REROLL LEFT'), LW / 2, yr + 4, '#6b6798', 1, 'c', null);
   }, t0);
 }
 
@@ -1202,19 +1627,21 @@ function dessinerPause() {
 function dessinerFin() {
   const f = G.fin;
   voile(Math.min(0.86, G.sceneT * 3));
-  let y = ST + 50;
-  const titre = f.victoire ? L('VICTOIRE !', 'VICTORY!') : L('TU ES TOMBÉ', 'YOU FELL');
-  avec(0, () => texte(ctx, titre, LW / 2, y + flotte(2, 2), f.victoire ? '#e3b44c' : '#ff5a5a', 2, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
+  let y = ST + 46;
+  const titre = f.victoire ? (f.quotidien ? L('NUIT TERMINÉE !', 'NIGHT CLEARED!') : L('MONDE LIBÉRÉ !', 'WORLD CLEARED!')) : L('TU ES TOMBÉ', 'YOU FELL');
+  const sct = largeurTexte(titre, 2) <= LW - 8 ? 2 : 1;
+  avec(0, () => texte(ctx, titre, LW / 2, y + flotte(2, 2), f.victoire ? '#e3b44c' : '#ff5a5a', sct, 'c', '#07050c', '#5a0f1a'), G.sceneT, 'y', -1);
   y += 26;
-  const lignes = f.victoire
-    ? [L('LA NUIT EST VAINCUE... POUR CETTE FOIS.', 'THE NIGHT IS BEATEN... FOR NOW.')]
-    : [L('CHAPITRE ', 'CHAPTER ') + (f.ch + 1) + ' · ' + (f.salle === SALLES - 1 ? 'BOSS' : L('SALLE ', 'ROOM ') + (f.salle + 1))];
-  lignes.push(L('NIVEAU ', 'LEVEL ') + f.niveau, L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames + (f.bonus ? ' +' + f.bonus : ''));
-  lignes.forEach((l, i) => { const yl = y; avec(i + 1, () => texte(ctx, l, LW / 2, yl, '#f2eefc', 1, 'c')); y += 12; });
-  y += 14;
-  const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2), yb1 = y, yb2 = y + 32;
-  avec(6, () => bouton(L('REJOUER', 'PLAY AGAIN'), x, yb1, w, 24, 'or', () => nouvellePartie(), 1, true));
-  avec(7, () => bouton(L('ACCUEIL', 'HOME'), x, yb2, w, 20, 'sombre', () => { G.scene = 'accueil'; G.grille = null; }));
+  const lignes = [];
+  if (f.victoire && f.nouveau !== null) lignes.push([L('NOUVEAU MONDE OUVERT :', 'NEW WORLD UNLOCKED:'), '#7fb4ff'], [nomChap(f.nouveau), '#ffd27a']);
+  else lignes.push([f.quotidien ? L('NUIT DU JOUR', 'NIGHT OF THE DAY') : nomChap(f.ch), '#b9b2d6'], [L('SALLE ', 'ROOM ') + (f.salle + 1) + '/' + f.total, '#f2eefc']);
+  lignes.push([L('NIVEAU ', 'LEVEL ') + f.niveau, '#f2eefc'], [L('ENNEMIS VAINCUS : ', 'ENEMIES SLAIN: ') + f.tues, '#f2eefc'], [L('ÂMES GAGNÉES : ', 'SOULS EARNED: ') + f.ames + (f.bonus ? ' +' + f.bonus : ''), '#f2eefc']);
+  lignes.forEach(([l, c], i) => { const yl = y; avec(i + 1, () => texte(ctx, l, LW / 2, yl, c, 1, 'c')); y += 12; });
+  // les boutons restent en bas, sous le pouce
+  const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2), yb1 = Math.max(y + 14, LH - SB - 72), yb2 = yb1 + 32;
+  if (f.quotidien) avec(7, () => bouton(L('PARTAGER', 'SHARE'), x, yb1, w, 24, 'or', partagerNuit, 1, true));
+  else avec(7, () => bouton(L('REJOUER', 'PLAY AGAIN'), x, yb1, w, 24, 'or', () => nouvellePartie({ ch: f.ch }), 1, true));
+  avec(8, () => bouton(L('CARTE', 'MAP'), x, yb2, w, 20, 'sombre', ouvrirCarte));
 }
 
 function dessinerAccueil() {
@@ -1257,8 +1684,8 @@ function dessinerAccueil() {
   }, t0);
   const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2);
   let y = sol + 14;
-  const m = sauve.meilleur;
-  const meilleur = m < 0 ? L('AUCUNE PARTIE POUR L\'INSTANT', 'NO RUN YET') : L('MEILLEUR : CHAP. ', 'BEST: CH. ') + (Math.floor(m / SALLES) + 1) + ' · ' + (m % SALLES === SALLES - 1 ? 'BOSS' : L('SALLE ', 'ROOM ') + (m % SALLES + 1));
+  const ouvert = [2, 1, 0].find(i => mondeDebloque(i)), mo = sauve.mondes[ouvert];
+  const meilleur = sauve.parties === 0 ? L('AUCUNE PARTIE POUR L\'INSTANT', 'NO RUN YET') : nomChap(ouvert) + ' · ' + mo.meilleur + '/' + NIVEAUX;
   const ym = y;
   avec(3, () => texte(ctx, meilleur, LW / 2, ym, '#7fb4ff', 1, 'c'), t0);
   y += 11;
@@ -1266,7 +1693,7 @@ function dessinerAccueil() {
   avec(4, () => texte(ctx, L('ÂMES : ', 'SOULS: ') + sauve.ames, LW / 2, ya, '#b9b2d6', 1, 'c'), t0);
   y = Math.max(y + 14, LH - SB - 84);
   const yj = y + flotte(3, 1), ys = y + 36, yt = y + 60;
-  avec(5, () => bouton(L('JOUER', 'PLAY'), x, yj, w, 28, 'or', () => { SFX.jouer('choix'); if (sauve.tuto) nouvellePartie(); else lancerTuto(); }, 2, true), t0);
+  avec(5, () => bouton(L('JOUER', 'PLAY'), x, yj, w, 28, 'or', () => { SFX.jouer('choix'); if (sauve.tuto) ouvrirCarte(); else lancerTuto(); }, 2, true), t0);
   const wd = Math.floor((w - 4) / 2);
   avec(6, () => {
     bouton('TALENTS', x, ys, wd, 18, 'sombre', () => { G.scene = 'talents'; }, 1, talentAchetable());
@@ -1388,8 +1815,8 @@ function dessinerVictoire() {
   }, t - 1.4);
   const w = Math.min(LW - 20, 130), x = Math.floor((LW - w) / 2);
   const yb2 = LH - SB - 28, yb1 = yb2 - 32;
-  avec(7, () => bouton(L('REJOUER', 'PLAY AGAIN'), x, yb1, w, 24, 'or', () => nouvellePartie(), 1, true), t - 1.6);
-  avec(8, () => bouton(L('ACCUEIL', 'HOME'), x, yb2, w, 20, 'sombre', () => { G.scene = 'accueil'; G.grille = null; }), t - 1.6);
+  avec(7, () => bouton(L('REJOUER', 'PLAY AGAIN'), x, yb1, w, 24, 'or', () => nouvellePartie({ ch: 2 }), 1, true), t - 1.6);
+  avec(8, () => bouton(L('CARTE', 'MAP'), x, yb2, w, 20, 'sombre', ouvrirCarte), t - 1.6);
 }
 
 function libelleSon() { return L('SON : ', 'SOUND: ') + (SFX.actif ? L('OUI', 'ON') : L('NON', 'OFF')); }
@@ -1398,25 +1825,40 @@ function basculerSon() {
   SFX.regler(sauve.son);
 }
 
+function dessinerToast() {
+  const k = G.toast;
+  if (!k) return;
+  const w = largeurTexte(k.txt) + 16, x = Math.floor((LW - w) / 2), y = LH - SB - 34;
+  ctx.globalAlpha = Math.min(1, k.t * 3);
+  panneau(x, y, w, 16, '#e3b44c', '#14101f');
+  texte(ctx, k.txt, LW / 2, y + 5, '#ffe08a', 1, 'c', null);
+  ctx.globalAlpha = 1;
+}
+
 function dessiner() {
   G.ui = [];
   ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, LW, LH);
-  if (G.scene === 'accueil') dessinerAccueil();
-  else if (G.scene === 'reglages' && G.retourReglages === 'accueil') dessinerReglages();
-  else if (G.scene === 'talents') dessinerTalents();
-  else if (G.scene === 'fin' && G.fin && G.fin.victoire) dessinerVictoire();
-  else {
+  const sc = G.scene;
+  if (sc === 'accueil') dessinerAccueil();
+  else if (sc === 'carte') dessinerCarte();
+  else if (sc === 'dialogue' && G.dialogue) dessinerDialogue();
+  else if (sc === 'reglages' && G.retourReglages === 'accueil') dessinerReglages();
+  else if (sc === 'talents') dessinerTalents();
+  else if (sc === 'fin' && G.fin && G.fin.victoire && G.fin.ch === 2 && !G.fin.quotidien) dessinerVictoire();
+  else if (G.partie) {
     dessinerMonde();
     dessinerHud();
     dessinerBanniere();
     dessinerTuto();
     dessinerJoystick();
-    if (G.scene === 'don') { G.ui = []; dessinerDon(); }
-    else if (G.scene === 'pause') { G.ui = []; dessinerPause(); }
-    else if (G.scene === 'fin') { G.ui = []; dessinerFin(); }
-    else if (G.scene === 'reglages') { G.ui = []; dessinerReglages(); }
+    if (sc === 'don') { G.ui = []; dessinerDon(); }
+    else if (sc === 'pause') { G.ui = []; dessinerPause(); }
+    else if (sc === 'fin') { G.ui = []; dessinerFin(); }
+    else if (sc === 'reglages') { G.ui = []; dessinerReglages(); }
+    else if (sc === 'sanctuaire') { G.ui = []; dessinerSanctuaire(); }
     if (G.voile > 0) voile(G.voile);
   }
+  dessinerToast();
   ecran.imageSmoothingEnabled = false;
   ecran.drawImage(tampon, 0, 0, LW * SC, LH * SC);
 }
@@ -1463,8 +1905,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && G.scene === 'jeu') { G.scene = 'pause'; return; }
   if (e.code === 'Escape' && G.scene === 'pause') { G.scene = 'jeu'; return; }
   if (e.code === 'Escape' && G.scene === 'reglages') { G.scene = G.retourReglages; return; }
-  if (e.code === 'Escape' && G.scene === 'talents') { G.scene = 'accueil'; return; }
-  if ((e.code === 'Enter' || e.code === 'Space') && G.scene === 'accueil') { if (sauve.tuto) nouvellePartie(); else lancerTuto(); }
+  if (e.code === 'Escape' && (G.scene === 'talents' || G.scene === 'carte')) { G.scene = 'accueil'; return; }
+  if ((e.code === 'Enter' || e.code === 'Space') && G.scene === 'accueil') { if (sauve.tuto) ouvrirCarte(); else lancerTuto(); }
+  if ((e.code === 'Enter' || e.code === 'Space') && G.scene === 'dialogue') avancerDialogue();
   if (G.scene === 'don' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { const d = G.offres[+e.code.slice(5) - 1]; if (d) choisirDon(d); }
 });
 window.addEventListener('keyup', e => { inp.touches[e.code] = false; });
@@ -1500,6 +1943,8 @@ function boucle(t) {
   G.sceneT += dt;
   if (G.aFaire && G.t >= G.aFaire.t) { const f = G.aFaire.fn; G.aFaire = null; f(); }
   if (G.scene === 'jeu') maj(dt);
+  if (G.scene === 'dialogue' && G.dialogue) G.dialogue.t += dt;
+  if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
   dessiner();
   requestAnimationFrame(boucle);
 }
