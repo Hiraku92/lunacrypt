@@ -2,7 +2,7 @@
 // Musique des mondes : fichiers « musique/mondeN.mp4 » déjà préparés pour boucler sans coupure (fin fondue dans le début).
 // Lue par Web Audio (boucle exacte, fondus, volume réglable aussi sur iPhone), sur le même contexte que les bruitages.
 const MUSIQUE = {
-  pistes: { 0: 'monde1' },   // monde -> fichier (les mondes sans musique restent silencieux)
+  pistes: { 0: 'monde1', 1: 'monde2' },   // monde -> fichier (les mondes sans musique restent silencieux)
   actif: true, volume: 0.42,
   tampons: {}, enCours: {}, actuelle: null, source: null, gain: null, sortie: null,
 
