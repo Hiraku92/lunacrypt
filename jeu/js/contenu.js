@@ -86,10 +86,15 @@ const DIALOGUES = {
     ['oscar', 'LES CHEVALIERS FONCENT DÈS QU\'ILS TE VOIENT. COMME MON ANCIEN PROPRIÉTAIRE.', 'THE KNIGHTS CHARGE AS SOON AS THEY SEE YOU. LIKE MY OLD LANDLORD.'],
     ['heros', '...', '...'],
     ['oscar', 'OUI, J\'AI EU UN PROPRIÉTAIRE. LONGUE HISTOIRE. ELLE FINIT MAL, SURTOUT POUR MOI.', 'YES, I HAD A LANDLORD. LONG STORY. IT ENDS BADLY, MOSTLY FOR ME.'],
+    ['oscar', 'AU FOND DE LA NEF DORT LE COMTE UTAREFSON. UN CONSEIL : NE LIS JAMAIS SON NOM À L\'ENVERS. IL DÉTESTE ÇA.', 'AT THE END OF THE NAVE SLEEPS COUNT UTAREFSON. TIP: NEVER READ HIS NAME BACKWARDS. HE HATES THAT.'],
+    ['heros', '...', '...'],
+    ['oscar', 'TU L\'AS FAIT, HEIN ? BRAVO. MAINTENANT IL EST RÉVEILLÉ.', 'YOU DID IT, DIDN\'T YOU? GREAT. NOW HE\'S AWAKE.'],
   ],
   fin1: [
-    ['gardien', 'LA NEF... ÉTAIT... SOUS MA GARDE...', 'THE NAVE... WAS... IN MY CARE...'],
-    ['oscar', 'ET MAINTENANT, ELLE EST SOUS LA NÔTRE. ON N\'A PAS LES CLÉS, MAIS ON A DES DAGUES.', 'AND NOW IT\'S IN OURS. WE DON\'T HAVE THE KEYS, BUT WE DO HAVE DAGGERS.'],
+    ['comte', 'IMPOSSIBLE... JE SUIS... ÉTERNEL...', 'IMPOSSIBLE... I AM... ETERNAL...'],
+    ['oscar', 'ÉTERNEL, C\'EST LONG. SURTOUT VERS LA FIN.', 'ETERNITY IS LONG. ESPECIALLY TOWARDS THE END.'],
+    ['heros', '...', '...'],
+    ['oscar', 'ET IL A LAISSÉ SA CAPE. NON, ON NE LA PREND PAS. ELLE SENT LE CAVEAU.', 'AND HE LEFT HIS CAPE. NO, WE\'RE NOT TAKING IT. IT SMELLS LIKE A CRYPT.'],
     ['oscar', 'DERNIER ARRÊT : LES CATACOMBES. C\'EST CHEZ MOI. PARDON D\'AVANCE POUR LA FAMILLE.', 'LAST STOP: THE CATACOMBS. THAT\'S MY PLACE. SORRY IN ADVANCE ABOUT THE FAMILY.'],
   ],
   debut2: [
@@ -112,6 +117,7 @@ function orateur(qui) {
     case 'heros': return { nom: L('TOI', 'YOU'), col: '#7fb4ff', sp: SP.heros };
     case 'nyctale': return { nom: nomBoss(0), col: '#ff6a5a', sp: SP.portraitNyctale };
     case 'gardien': return { nom: nomBoss(1), col: '#ff6a5a', sp: SP.chevalier };
+    case 'comte': spritesComte(); return { nom: nomBoss(1), col: '#ff6a5a', sp: SP.portraitComte };
     default: return { nom: nomBoss(2), col: '#ff6a5a', sp: SP.portraitRoi };
   }
 }

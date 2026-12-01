@@ -19,7 +19,7 @@ const CHAPITRES = [
     mur: { base: '#2a1a1f', joint: '#160c10', clair: '#3d262d', sombre: '#20131a' },
     bloc: { dessus: '#5a341f', clair: '#7a4a2c', face: '#2a170e', joint: '#3a2014' },
     cadre: '#5a3a40', plafond: '#0c0608', grille: '#4a2a30', fond: '#0a0406',
-    ennemis: ['fantome', 'chevalier', 'chauve'], vagues: [[1, ['fantome', 'chauve']], [7, ['chevalier']], [16, ['gargouille']], [28, ['archer']]], champions: ['chevalier', 'fantome', 'gargouille', 'chevalier'], boss: 'gardien', nomBoss: 'LE GARDIEN DE LA NEF', nomBossEn: 'THE NAVE WARDEN',
+    ennemis: ['fantome', 'chevalier', 'chauve'], vagues: [[1, ['fantome', 'chauve']], [7, ['chevalier']], [16, ['gargouille']], [28, ['archer']]], champions: ['chevalier', 'fantome', 'gargouille', 'chevalier'], boss: 'comte', nomBoss: 'LE COMTE UTAREFSON', nomBossEn: 'COUNT UTAREFSON',
     accent: '#e3b44c',
   },
   {

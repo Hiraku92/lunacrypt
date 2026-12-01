@@ -241,7 +241,7 @@ function entrerSalle(debut) {
   G.salleRng = r;
   G.lumieres = construireDecor(decorCnv, p.ch, G.grille, G.graine, OX, OY, LW, LH);
   G.ennemis = []; G.tirs = []; G.tirsE = []; G.ames = []; G.parts = []; G.nombres = []; G.coeurs = [];
-  G.chutes = []; G.eclairs = []; G.explosions = [];
+  G.chutes = []; G.eclairs = []; G.explosions = []; G.pieges = []; G.fxBats = []; G.teinte = 0; G.flashR = 0;
   G.nettoyee = false; G.apparus = false; G.porteT = 0; G.versSuivante = false; G.sanctuaire = null;
   G.attente = debut ? 1.8 : (G.boss ? 1.4 : 0.6);
   const h = G.heros;
@@ -333,6 +333,7 @@ function creerChampion(type, x, y) {
 function rendreElite(e) { e.elite = true; e.pv = e.pvMax = Math.round(e.pv * 2.2); e.contact = Math.round(e.contact * 1.3); e.xp *= 2; }
 
 function creerBoss(type) {
+  if (type === 'comte') return creerComte();
   const base = { nyctale: 500, gardien: 800, roi: 950 }[type];
   const pv = Math.round(base * multPv());
   return { type, boss: true, x: ARW / 2, y: 62, r: { nyctale: 12, gardien: 10, roi: 12 }[type], pv, pvMax: pv, contact: 16, xp: 40, vol: type === 'nyctale', t: 0, mode: 'intro', cycle: 0, apparition: 1.2, flash: 0, face: 1, alpha: 1, anim: 0, orbCd: 0 };
@@ -419,7 +420,7 @@ function solideTir(x, y) {
   const ligne = G.grille[Math.floor(y / TUILE)];
   return !!(ligne && ligne[Math.floor(x / TUILE)] === '#');
 }
-function centreY(e) { return e.y - (e.boss ? e.r : 4) - (e.vol ? 5 : 0); }
+function centreY(e) { if (e.type === 'comte') return e.y - 30; return e.y - (e.boss ? e.r : 4) - (e.vol ? 5 : 0); }
 
 // ------------------------------------------------------------------ tirs
 function cibleProche() {
@@ -481,6 +482,7 @@ function etincelles(x, y, col, n, vit = 40) {
 }
 function blesser(e, deg, crit, son = 'touche') {
   if (e.mort) return;
+  if (e.intangible) { if (Math.random() < 0.3) etincelles(e.x, centreY(e), '#ffd27a', 2, 30); return; }
   e.pv -= deg; e.flash = 0.09;
   G.nombres.push({ x: e.x + (Math.random() - 0.5) * 6, y: centreY(e) - (e.boss ? 18 : 9), t: 0.7, txt: Math.round(deg) + (crit ? '!' : ''), col: crit ? '#ffd27a' : '#ffffff' });
   if (son || crit) SFX.jouer(crit ? 'crit' : son);
@@ -526,7 +528,7 @@ function tuer(e) {
   e.mort = true;
   const p = G.partie, h = G.heros, C = CHAPITRES[p.ch];
   p.tues++;
-  const cols = { squelette: '#e9e2c8', chauve: '#7a4a9a', fantome: C.suff === 'C' ? '#8affc1' : '#dfe8ff', chevalier: '#c5ccd8', archer: '#e9e2c8', gargouille: '#9a99aa', crane: '#cfc6a0', cranePetit: '#cfc6a0', nyctale: '#8a3a7a', gardien: '#c5ccd8', roi: '#e0d6aa' };
+  const cols = { squelette: '#e9e2c8', chauve: '#7a4a9a', fantome: C.suff === 'C' ? '#8affc1' : '#dfe8ff', chevalier: '#c5ccd8', archer: '#e9e2c8', gargouille: '#9a99aa', crane: '#cfc6a0', cranePetit: '#cfc6a0', nyctale: '#8a3a7a', comte: '#c41e3a', gardien: '#c5ccd8', roi: '#e0d6aa' };
   for (let i = 0; i < (e.boss ? 40 : 12); i++) {
     const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * (e.boss ? 80 : 45);
     G.parts.push({ x: e.x, y: centreY(e), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0.4 + Math.random() * 0.5, col: cols[e.type] || '#ffffff', g: 90 });
@@ -547,6 +549,7 @@ function tuer(e) {
     for (const z of G.ennemis) if (z !== e && !z.mort && z.apparition <= 0 && Math.hypot(z.x - e.x, z.y - e.y) < 26) blesser(z, dg, false, null);
   }
   const sons = { squelette: 'mortSquelette', chauve: 'mortChauve', fantome: 'mortFantome', chevalier: 'mortChevalier', archer: 'mortSquelette', gargouille: 'mortChevalier', crane: 'mortSquelette', cranePetit: 'mortSquelette' };
+  if (e.type === 'comte') mortComte(e);
   if (e.boss) {
     SFX.jouer('bossMort');
     G.secousse = 0.5;
@@ -723,6 +726,7 @@ function iaEnnemi(e, dt) {
 }
 
 function iaBoss(e, dt, dx, dy, d) {
+  if (e.type === 'comte') return iaComte(e, dt, dx, dy);
   const h = G.heros, rage = e.pv < e.pvMax / 2, k = rage ? 1.3 : 1;
   const sorte = sorteTir(), dg = degE(12);
   e.t += dt * (k - 1);
@@ -975,6 +979,7 @@ function maj(dt) {
     }
   }
 
+  majComteFx(dt);
   // tirs ennemis
   for (const b of G.tirsE) {
     b.vie -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += dt * 12;
@@ -1208,6 +1213,7 @@ function spriteDe(e) {
     case 'cranePetit': return SP.craneVolP;
     case 'nyctale': return ailes ? SP.bossNyctale2 : SP.bossNyctale;
     case 'gardien': return SP.bossGardien;
+    case 'comte': return SP.comte;
     case 'roi': return SP.bossRoi;
   }
   return SP.squeletteA;
@@ -1336,6 +1342,7 @@ function dessinerMonde() {
       ctx.globalAlpha = 1;
     }
   }
+  dessinerPieges(false);
   // entités triées par profondeur
   const ents = G.ennemis.filter(e => e.apparition <= 0).map(e => ({ e, y: e.y }));
   ents.push({ e: h, y: h.y, heros: true });
@@ -1348,6 +1355,7 @@ function dessinerMonde() {
       dessinerSprite(sp, OX + h.x - 7, OY + h.y - 14 + (h.bouge ? 0 : Math.round(Math.sin(G.t * 3) * 0.6)), h.face, false);
       continue;
     }
+    if (e.type === 'comte') { dessinerComte(e); continue; }
     const sp = spriteDe(e), ech = e.echelle || 1;
     const fl = e.vol ? (6 + Math.round(Math.sin(e.anim * 5) * 1.5)) * ech : 0;
     ombre(OX + e.x, OY + e.y + e.r - 2, Math.max(8, Math.round(sp.w * ech * 0.7)));
@@ -1363,6 +1371,7 @@ function dessinerMonde() {
     else if (e.gel > 0) dessinerSprite(sp, sx2, sy2, e.face, true, 0.22 * e.alpha, ech);
     if (!e.boss && e.pv < e.pvMax) barre(OX + e.x - 5, sy2 - 4, 10, e.pv / e.pvMax, e.elite ? '#ffb347' : '#e0303f');
   }
+  dessinerPieges(true);
   // compagnons
   for (const a of G.allies) {
     const sp = a.oscar ? SP.craneAmi : (Math.floor(a.anim * 9) % 2 ? SP.chauveAmi2 : SP.chauveAmi);
@@ -1421,7 +1430,9 @@ function dessinerMonde() {
     if (b.sorte === 'os') {
       ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot);
       ctx.drawImage(G.partie.ch === 2 ? SP.osC.n : SP.os.n, -2, -1); ctx.restore();
-    } else if (b.sorte === 'fleche') {
+    } else if (b.sorte === 'nuee') dessinerChauveNuee(b, x, y);
+    else if (b.sorte === 'sang') dessinerSang(b, x, y);
+    else if (b.sorte === 'fleche') {
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(b.vy, b.vx));
       ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-5, 0, 6, 1);
       ctx.fillStyle = '#dfe6ff'; ctx.fillRect(1, -1, 2, 3);
@@ -1446,6 +1457,7 @@ function dessinerMonde() {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
+  dessinerTeinteComte();
   if (C.obscur) dessinerObscurite();
 }
 
@@ -1529,6 +1541,7 @@ function dessinerHud() {
     ctx.fillStyle = '#07050c'; ctx.fillRect(x, by + 11, w, 4);
     ctx.fillStyle = '#c0202f'; ctx.fillRect(x, by + 11, Math.round(w * Math.max(0, boss.pv / boss.pvMax)), 4);
     ctx.fillStyle = '#ff8a8a'; ctx.fillRect(x, by + 11, Math.round(w * Math.max(0, boss.pv / boss.pvMax)), 1);
+    if (boss.type === 'comte' && boss.phase === 1) { ctx.fillStyle = '#ffd27a'; ctx.fillRect(x + Math.round(w / 2), by + 10, 1, 6); }
   }
 }
 

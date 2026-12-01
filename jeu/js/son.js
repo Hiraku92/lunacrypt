@@ -202,6 +202,26 @@ const SFX = {
       case 'esquive':
         this.souffle(t, 0.13, 0.05, 'bandpass', 1600, 4200, 1.5, 0.15);
         break;
+      case 'rire':
+        // rire grave du comte : « ha... ha... ha » qui descend, dans la réverbération
+        [0, 0.2, 0.42, 0.66].forEach((d, i) => {
+          this.ton('sawtooth', 190 - i * 18, 140 - i * 15, t + d, 0.16, 0.05, 0.7, 0.02);
+          this.souffle(t + d, 0.14, 0.05, 'bandpass', 700 - i * 60, null, 3, 0.6);
+        });
+        this.cloche(55, t, 3, 0.1, 0.7, [[1, 1], [2, 0.4], [3, 0.15]]);
+        break;
+      case 'nuee':
+        for (let i = 0; i < 10; i++) this.souffle(t + i * 0.035, 0.05, 0.05, 'bandpass', 1800 + Math.random() * 1600, null, 2, 0.2);
+        this.ton('sine', 300, 900, t, 0.35, 0.03, 0.4);
+        break;
+      case 'sang':
+        this.souffle(t, 0.22, 0.12, 'lowpass', 2600, 300, 1, 0.3);
+        this.ton('square', 220 * v(), 60, t, 0.12, 0.05, 0.2);
+        break;
+      case 'transfo':
+        this.cloche(49, t, 5, 0.17, 0.8, [[0.5, 0.7], [1, 1], [1.19, 0.6], [1.5, 0.4], [2, 0.3]]);
+        this.souffle(t, 1.6, 0.08, 'lowpass', 200, 3000, 1, 0.6, 0.6);
+        break;
       case 'victoire':
         [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5].forEach((f, i) => this.cloche(f, t + i * 0.13, 1.8, 0.06, 0.55));
         break;
