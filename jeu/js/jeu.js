@@ -111,20 +111,20 @@ function acheterTalent(t) {
 // ------------------------------------------------------------------ dons
 const RARETES = [{ nom: 'COMMUN', nomEn: 'COMMON', col: '#b9b2d6', poids: 6 }, { nom: 'RARE', nomEn: 'RARE', col: '#7fb4ff', poids: 3 }, { nom: 'ÉPIQUE', nomEn: 'EPIC', col: '#e06aff', poids: 1.4 }];
 const DONS = [
-  { id: 'double', nomEn: 'MULTISHOT', descEn: 'ONE MORE DAGGER WITH EACH ATTACK.', nom: 'DOUBLE LAME', desc: 'UNE DAGUE DE PLUS À CHAQUE ATTAQUE.', rare: 1, max: 3, f: h => h.s.multi++ },
-  { id: 'eventail', nomEn: 'FAN', descEn: 'TWO EXTRA DAGGERS, DIAGONALLY.', nom: 'ÉVENTAIL', desc: 'DEUX DAGUES EN PLUS, EN DIAGONALE.', rare: 1, max: 2, f: h => h.s.eventail++ },
+  { id: 'double', nomEn: 'MULTISHOT', descEn: 'ONE MORE DAGGER PER ATTACK, EACH A BIT WEAKER.', nom: 'DOUBLE LAME', desc: 'UNE DAGUE DE PLUS PAR ATTAQUE, CHACUNE UN PEU MOINS FORTE.', rare: 1, max: 3, f: h => h.s.multi++ },
+  { id: 'eventail', nomEn: 'FAN', descEn: 'TWO HALF-STRENGTH DAGGERS, DIAGONALLY.', nom: 'ÉVENTAIL', desc: 'DEUX DAGUES À MOITIÉ FORCE, EN DIAGONALE.', rare: 1, max: 2, f: h => h.s.eventail++ },
   { id: 'arriere', nomEn: 'REAR DAGGER', descEn: 'A DAGGER ALSO FLIES BEHIND YOU.', nom: 'DAGUE ARRIÈRE', desc: 'UNE DAGUE PART AUSSI DANS TON DOS.', rare: 0, max: 1, f: h => { h.s.arriere = 1; } },
   { id: 'ricochet', nomEn: 'RICOCHET', descEn: 'YOUR DAGGERS BOUNCE OFF WALLS TWICE.', nom: 'RICOCHET', desc: 'TES DAGUES REBONDISSENT DEUX FOIS SUR LES MURS.', rare: 1, max: 2, f: h => { h.s.rebond += 2; } },
   { id: 'percant', nomEn: 'PIERCING', descEn: 'YOUR DAGGERS GO THROUGH ENEMIES.', nom: 'PERÇANTE', desc: 'TES DAGUES TRAVERSENT LES ENNEMIS.', rare: 2, max: 1, f: h => { h.s.percant = true; } },
-  { id: 'soif', nomEn: 'BLOODTHIRST', descEn: 'EACH ENEMY SLAIN HEALS 3 % OF YOUR LIFE.', nom: 'SOIF DE SANG', desc: 'CHAQUE ENNEMI VAINCU TE REND 3 % DE VIE.', rare: 1, max: 3, f: h => { h.s.vol += 0.03; } },
+  { id: 'soif', nomEn: 'BLOODTHIRST', descEn: 'EACH ENEMY SLAIN HEALS 2 % OF YOUR LIFE.', nom: 'SOIF DE SANG', desc: 'CHAQUE ENNEMI VAINCU TE REND 2 % DE VIE.', rare: 1, max: 2, f: h => { h.s.vol += 0.02; } },
   { id: 'orbites', nomEn: 'ORBITING BLADES', descEn: 'TWO BLADES CIRCLE YOU AND BLOCK SHOTS.', nom: 'LAMES ORBITALES', desc: 'DEUX LAMES TOURNENT AUTOUR DE TOI ET BLOQUENT LES TIRS.', rare: 2, max: 2, f: h => { h.s.orbes += 2; } },
-  { id: 'cadence', nomEn: 'ATTACK SPEED', descEn: 'YOU ATTACK 25 % FASTER.', nom: 'CADENCE', desc: 'TU ATTAQUES 25 % PLUS VITE.', rare: 0, max: 4, f: h => { h.s.cadence *= 1.25; } },
-  { id: 'force', nomEn: 'STRENGTH', descEn: 'YOUR DAMAGE GOES UP BY 25 %.', nom: 'FORCE', desc: 'TES DÉGÂTS AUGMENTENT DE 25 %.', rare: 0, max: 5, f: h => { h.s.degats *= 1.25; } },
-  { id: 'critique', nomEn: 'CRITICAL HIT', descEn: '+15 % CHANCE TO DEAL DOUBLE DAMAGE.', nom: 'COUP CRITIQUE', desc: '+15 % DE CHANCES DE FAIRE DOUBLE DÉGÂTS.', rare: 1, max: 3, f: h => { h.s.crit += 0.15; } },
+  { id: 'cadence', nomEn: 'ATTACK SPEED', descEn: 'BASE ATTACK SPEED +15 %.', nom: 'CADENCE', desc: 'VITESSE D\'ATTAQUE DE BASE +15 %.', rare: 0, max: 4, f: h => { h.s.cadence += h.s.cadenceBase * 0.15; } },
+  { id: 'force', nomEn: 'STRENGTH', descEn: 'BASE DAMAGE +20 %.', nom: 'FORCE', desc: 'DÉGÂTS DE BASE +20 %.', rare: 0, max: 5, f: h => { h.s.degats += h.s.degatsBase * 0.2; } },
+  { id: 'critique', nomEn: 'CRITICAL HIT', descEn: '+12 % CHANCE TO DEAL DOUBLE DAMAGE.', nom: 'COUP CRITIQUE', desc: '+12 % DE CHANCES DE FAIRE DOUBLE DÉGÂTS.', rare: 1, max: 3, f: h => { h.s.crit += 0.12; } },
   { id: 'vitalite', nomEn: 'VITALITY', descEn: 'MAX LIFE +20 %, AND YOU GET IT BACK.', nom: 'VITALITÉ', desc: 'VIE MAXIMALE +20 %, ET TU LA RÉCUPÈRES.', rare: 0, max: 4, f: h => { const g = Math.round(h.pvMax * 0.2); h.pvMax += g; h.pv += g; } },
   { id: 'soin', nomEn: 'HEAL', descEn: 'YOU RECOVER 40 % OF YOUR LIFE.', nom: 'SOIN', desc: 'TU RÉCUPÈRES 40 % DE TA VIE.', rare: 0, max: 99, f: h => { h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * 0.4)); }, cond: h => h.pv < h.pvMax * 0.8 },
   // éléments
-  { id: 'feu', nomEn: 'BURNING BLADE', descEn: 'YOUR DAGGERS SET ENEMIES ON FIRE FOR 2 S.', nom: 'LAME ARDENTE', desc: 'TES DAGUES ENFLAMMENT LES ENNEMIS PENDANT 2 S.', rare: 1, max: 2, f: h => { h.s.feu += 0.25; } },
+  { id: 'feu', nomEn: 'BURNING BLADE', descEn: 'YOUR DAGGERS SET ENEMIES ON FIRE FOR 2 S.', nom: 'LAME ARDENTE', desc: 'TES DAGUES ENFLAMMENT LES ENNEMIS PENDANT 2 S.', rare: 1, max: 2, f: h => { h.s.feu += 0.2; } },
   { id: 'givre', nomEn: 'FROST BLADE', descEn: 'YOUR DAGGERS SLOW ENEMIES DOWN.', nom: 'LAME DE GIVRE', desc: 'TES DAGUES RALENTISSENT LES ENNEMIS.', rare: 1, max: 2, f: h => { h.s.givre = h.s.givre ? 0.55 : 0.35; } },
   { id: 'foudre', nomEn: 'LIGHTNING', descEn: '20 % CHANCE THAT LIGHTNING STRIKES TWO MORE ENEMIES.', nom: 'FOUDRE', desc: '20 % DE CHANCES QU\'UN ÉCLAIR FRAPPE DEUX AUTRES ENNEMIS.', rare: 2, max: 2, f: h => { h.s.foudre += 0.2; } },
   { id: 'poison', nomEn: 'VENOM', descEn: 'EACH HIT POISONS. POISON STACKS UP.', nom: 'VENIN', desc: 'CHAQUE TOUCHE EMPOISONNE. LE POISON S\'ACCUMULE.', rare: 1, max: 2, f: h => { h.s.poison += 1; } },
@@ -132,9 +132,9 @@ const DONS = [
   // dagues
   { id: 'division', nomEn: 'SPLIT', descEn: 'A DAGGER THAT HITS SPLITS IN TWO.', nom: 'DIVISION', desc: 'UNE DAGUE QUI TOUCHE SE DIVISE EN DEUX.', rare: 2, max: 1, f: h => { h.s.division = true; } },
   { id: 'chercheuse', nomEn: 'HOMING', descEn: 'YOUR DAGGERS CURVE TOWARD ENEMIES.', nom: 'TÊTE CHERCHEUSE', desc: 'TES DAGUES SE TOURNENT VERS LES ENNEMIS.', rare: 1, max: 1, f: h => { h.s.chercheuse = true; } },
-  { id: 'lourde', nomEn: 'HEAVY BLADES', descEn: '+40 % DAMAGE, BUT 10 % SLOWER.', nom: 'LAMES LOURDES', desc: '+40 % DE DÉGÂTS, MAIS 10 % MOINS VITE.', rare: 0, max: 2, f: h => { h.s.degats *= 1.4; h.s.cadence *= 0.9; } },
-  { id: 'concentration', nomEn: 'FOCUS', descEn: 'STANDING STILL, YOUR DAMAGE RISES UP TO +60 %.', nom: 'CONCENTRATION', desc: 'À L\'ARRÊT, TES DÉGÂTS MONTENT JUSQU\'À +60 %.', rare: 1, max: 2, f: h => { h.s.concentration += 0.6; } },
-  { id: 'rage', nomEn: 'RAGE', descEn: 'BELOW HALF LIFE: +40 % DAMAGE.', nom: 'RAGE', desc: 'SOUS LA MOITIÉ DE TA VIE : +40 % DE DÉGÂTS.', rare: 1, max: 2, f: h => { h.s.rage += 0.4; } },
+  { id: 'lourde', nomEn: 'HEAVY BLADES', descEn: '+30 % BASE DAMAGE, BUT 10 % SLOWER.', nom: 'LAMES LOURDES', desc: '+30 % DE DÉGÂTS DE BASE, MAIS 10 % MOINS VITE.', rare: 0, max: 2, f: h => { h.s.degats += h.s.degatsBase * 0.3; h.s.cadence -= h.s.cadenceBase * 0.1; } },
+  { id: 'concentration', nomEn: 'FOCUS', descEn: 'STANDING STILL, YOUR DAMAGE RISES UP TO +40 %.', nom: 'CONCENTRATION', desc: 'À L\'ARRÊT, TES DÉGÂTS MONTENT JUSQU\'À +40 %.', rare: 1, max: 2, f: h => { h.s.concentration += 0.4; } },
+  { id: 'rage', nomEn: 'RAGE', descEn: 'BELOW HALF LIFE: +30 % DAMAGE.', nom: 'RAGE', desc: 'SOUS LA MOITIÉ DE TA VIE : +30 % DE DÉGÂTS.', rare: 1, max: 2, f: h => { h.s.rage += 0.3; } },
   { id: 'pluie', nomEn: 'BLADE RAIN', descEn: 'EVERY 4 S, THREE BLADES FALL ON YOUR ENEMIES.', nom: 'PLUIE DE LAMES', desc: 'TOUTES LES 4 S, TROIS LAMES TOMBENT SUR TES ENNEMIS.', rare: 2, max: 2, f: h => { h.s.pluie += 1; } },
   // compagnons
   { id: 'familier', nomEn: 'FAMILIAR', descEn: 'A BAT FOLLOWS YOU AND SHOOTS, EVEN WHILE YOU MOVE.', nom: 'FAMILIER', desc: 'UNE CHAUVE-SOURIS TE SUIT ET TIRE, MÊME QUAND TU BOUGES.', rare: 2, max: 2, f: h => { h.s.familiers += 1; } },
@@ -194,6 +194,7 @@ function nouvellePartie(mode = {}) {
       familiers: 0, oscar: false, mobile: false, esquive: 0, bouclier: 0, epines: 0,
     },
   };
+  G.heros.s.degatsBase = G.heros.s.degats; G.heros.s.cadenceBase = G.heros.s.cadence;
   G.allies = [];
   if (!tuto) { sauve.parties++; sauver(); }
   G.scene = 'jeu';
@@ -313,9 +314,9 @@ const NOMS_CHAMPIONS = {
   crane: ['CRÂNE HURLANT', 'SCREAMING SKULL'],
 };
 function nomChampion(t) { const n = NOMS_CHAMPIONS[t] || ['CHAMPION', 'CHAMPION']; return L(n[0], n[1]); }
-function multPv() { const p = G.partie; return (1 + 0.3 * p.ch) * (1 + 3.2 * difficulte()); }
+function multPv() { const p = G.partie, d = difficulte(); return 1.1 * (1 + 0.35 * p.ch) * (1 + 3 * d + 1.6 * d * d); }
 
-function degE(b) { return Math.round(b * (1 + 0.15 * G.partie.ch) * (1 + 1.5 * difficulte())); }
+function degE(b) { return Math.round(b * 1.05 * (1 + 0.15 * G.partie.ch) * (1 + 1.6 * difficulte())); }
 
 function creerEnnemi(type, x, y) {
   const T = TYPES[type], pv = Math.round(T.pv * multPv());
@@ -325,7 +326,7 @@ function creerEnnemi(type, x, y) {
 function creerChampion(type, x, y) {
   const e = creerEnnemi(type, x, y), T = TYPES[type];
   e.champion = true; e.boss = true; e.echelle = 2;
-  e.pv = e.pvMax = Math.round(T.pv * 8 * multPv());
+  e.pv = e.pvMax = Math.round(T.pv * 6 * multPv());
   e.r = Math.round(T.r * 1.7); e.vit = T.vit * 0.85; e.contact = Math.round(T.contact * 1.2); e.xp = 24; e.apparition = 1;
   return e;
 }
@@ -334,7 +335,7 @@ function rendreElite(e) { e.elite = true; e.pv = e.pvMax = Math.round(e.pv * 2.2
 
 function creerBoss(type) {
   if (type === 'comte') return creerComte();
-  const base = { nyctale: 500, gardien: 800, roi: 950 }[type];
+  const base = { nyctale: 380, gardien: 600, roi: 640 }[type];
   const pv = Math.round(base * multPv());
   return { type, boss: true, x: ARW / 2, y: 62, r: { nyctale: 12, gardien: 10, roi: 12 }[type], pv, pvMax: pv, contact: 16, xp: 40, vol: type === 'nyctale', t: 0, mode: 'intro', cycle: 0, apparition: 1.2, flash: 0, face: 1, alpha: 1, anim: 0, orbCd: 0 };
 }
@@ -455,10 +456,10 @@ function attaquer() {
   if (!c) return false;
   const a = Math.atan2(centreY(c) - (h.y - 5), c.x - h.x);
   h.face = Math.cos(a) < 0 ? -1 : 1;
-  const n = h.s.multi;
-  for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * 4; lancer(h.x - Math.sin(a) * off, h.y - 5 + Math.cos(a) * off, a); }
-  for (let k = 1; k <= h.s.eventail; k++) { lancer(h.x, h.y - 5, a + 0.38 * k); lancer(h.x, h.y - 5, a - 0.38 * k); }
-  if (h.s.arriere) lancer(h.x, h.y - 5, a + Math.PI);
+  const n = h.s.multi, kM = [1, 0.8, 0.67, 0.58][n - 1] || 0.55;
+  for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * 4; lancer(h.x - Math.sin(a) * off, h.y - 5 + Math.cos(a) * off, a, { k: kM }); }
+  for (let k = 1; k <= h.s.eventail; k++) { lancer(h.x, h.y - 5, a + 0.38 * k, { k: 0.5 }); lancer(h.x, h.y - 5, a - 0.38 * k, { k: 0.5 }); }
+  if (h.s.arriere) lancer(h.x, h.y - 5, a + Math.PI, { k: 0.6 });
   SFX.jouer('lancer');
   return true;
 }
@@ -1039,7 +1040,7 @@ function majEffets(dt) {
   G.explosions = G.explosions.filter(x => x.t > 0);
 }
 
-function besoinXp(niv) { return 5 + niv * 4; }
+function besoinXp(niv) { return 6 + niv * 5; }
 
 // ------------------------------------------------------------------ tutoriel
 // Oscar, un crâne bavard, explique le jeu en trois gestes. On peut passer à tout moment.

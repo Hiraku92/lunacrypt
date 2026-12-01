@@ -77,7 +77,7 @@ function spritesComte() {
 
 function creerComte() {
   spritesComte();
-  const pv = Math.round(820 * multPv());
+  const pv = Math.round(620 * multPv());
   G.pieges = []; G.fxBats = []; G.teinte = 0; G.flashR = 0;
   return { type: 'comte', boss: true, x: ARW / 2, y: 70, r: 10, pv, pvMax: pv, contact: 16, xp: 45, vol: true, t: 0, mode: 'intro', cycle: -1, phase: 1,
     apparition: 0, flash: 0, face: 1, alpha: 0, anim: 0, orbCd: 0, traces: [], intangible: true, ailes: true, n: 0, hx: G.heros.x, hy: G.heros.y, hvx: 0, hvy: 0 };
