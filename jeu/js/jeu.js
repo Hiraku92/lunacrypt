@@ -1949,8 +1949,9 @@ document.addEventListener('visibilitychange', () => {
     if (G.scene === 'jeu') G.scene = 'pause';
     inp.actif = false; inp.touches = {};
     if (SFX.ctx) SFX.ctx.suspend();
-  } else if (SFX.ctx) SFX.ctx.resume();
+  } else SFX.reveil();
 });
+window.reveilAudio = () => SFX.reveil();
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('resize', redimensionner);

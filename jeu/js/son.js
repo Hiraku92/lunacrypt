@@ -4,7 +4,8 @@ const SFX = {
   ctx: null, sortie: null, revIn: null, bruit: null, actif: true, dernier: {}, combo: 0, comboT: 0,
 
   init() {
-    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    if (this.ctx && (this.ctx.state === 'closed' || this.ctx.state === 'interrupted' || this.bloque)) this.recreer();
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { this.bloque = true; }); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     // iPhone : se mélange à la musique en cours et suit le bouton silencieux, comme un jeu classique
@@ -39,6 +40,20 @@ const SFX = {
     this.bruit = nb;
     // Déverrouillage iOS
     const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0);
+  },
+
+  // retour au premier plan : on relance le son ; s'il ne repart pas, le contexte sera recréé au prochain toucher
+  reveil() {
+    const c = this.ctx;
+    if (!c) return;
+    this.bloque = false;
+    c.resume().then(() => { if (c.state !== 'running') this.bloque = true; }).catch(() => { this.bloque = true; });
+    if (typeof MUSIQUE !== 'undefined') MUSIQUE.relancer();
+  },
+  recreer() {
+    try { this.ctx.close(); } catch (e) { /* déjà fermé */ }
+    this.ctx = null; this.bloque = false;
+    if (typeof MUSIQUE !== 'undefined') { MUSIQUE.sortie = null; MUSIQUE.relancer(); }
   },
 
   regler(actif) {

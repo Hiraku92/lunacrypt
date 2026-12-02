@@ -62,6 +62,13 @@ final class JeuViewController: UIViewController, WKNavigationDelegate, WKScriptM
         guard let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "jeu") else { return }
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         connecterGameCenter()
+        NotificationCenter.default.addObserver(self, selector: #selector(revenu),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    // l'app revient au premier plan : le jeu relance le son et la musique
+    @objc private func revenu() {
+        web?.evaluateJavaScript("window.reveilAudio && window.reveilAudio();", completionHandler: nil)
     }
 
     // Game Center : ne marche qu'avec une app signée par un compte développeur (TestFlight, App Store).

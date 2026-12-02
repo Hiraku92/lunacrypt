@@ -27,6 +27,7 @@ const MUSIQUE = {
   prete() {
     const c = SFX.ctx;
     if (!c || c.state !== 'running') return false;
+    if (this.sortie && this.sortie.context !== c) { this.sortie = null; this.relancer(); }
     if (!this.sortie) { this.sortie = c.createGain(); this.sortie.gain.value = this.actif ? 1 : 0; this.sortie.connect(c.destination); }
     return true;
   },
@@ -64,6 +65,10 @@ const MUSIQUE = {
       g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + Math.max(0.05, duree));
       s.stop(c.currentTime + Math.max(0.05, duree) + 0.05);
     }
+    this.source = null; this.gain = null; this.actuelle = null;
+  },
+  relancer() {
+    if (this.source) { try { this.source.stop(); } catch (e) { /* déjà arrêtée */ } }
     this.source = null; this.gain = null; this.actuelle = null;
   },
   regler(actif) {
