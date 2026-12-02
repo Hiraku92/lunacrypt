@@ -1,8 +1,12 @@
+*.ipa
 *.xcodeproj/
-build/
+.DS_Store
+.claude/
+App/Info.plist
 DerivedData/
 Payload/
-*.ipa
-.DS_Store
-App/Info.plist
-.claude/
+build/
+swift/.build/
+swift/captures/
+swift/sons/
+AppNatif/Info.plist

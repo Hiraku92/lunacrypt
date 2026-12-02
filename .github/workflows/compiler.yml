@@ -3,6 +3,7 @@ name: Compiler l'app
 on:
   push:
     branches: [main]
+    paths-ignore: ['swift/**', 'AppNatif/**', 'project-natif.yml', '.github/workflows/natif.yml']
   workflow_dispatch:
 
 permissions:
