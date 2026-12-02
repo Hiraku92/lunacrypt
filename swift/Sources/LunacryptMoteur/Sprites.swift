@@ -305,10 +305,11 @@ func chargerSprites() {
     SP["chevalier"] = creerSprite(d("chevalier"), p("chevalier"))
     SP["chauveNuit"] = creerSprite(d("chauve"), ["k": "#050309", "p": "#160c20", "e": "#ff3b4f"])
     SP["chauveNuit2"] = creerSprite(d("chauve2"), ["k": "#050309", "p": "#160c20", "e": "#ff3b4f"])
-    SP["bossNyctale"] = creerSprite(d("chauve"), ["k": "#0d0a12", "p": "#6a2a5a", "e": "#ff3b4f"], 3)
-    SP["bossNyctale2"] = creerSprite(d("chauve2"), ["k": "#0d0a12", "p": "#6a2a5a", "e": "#ff3b4f"], 3)
+    // boss choisis par Benjamin (BossSprites.swift) : Archonte nocturne et Liche aux flammes
+    SP["bossNyctale"] = creerSprite(BOSS_NYCTALE_LIGNES, BOSS_NYCTALE_PAL)
+    SP["bossNyctale2"] = creerSprite(battreAiles(BOSS_NYCTALE_LIGNES), BOSS_NYCTALE_PAL)
     SP["bossGardien"] = creerSprite(d("chevalier"), p("chevalier"), 2)
-    SP["bossRoi"] = creerSprite(d("squelette"), ["k": "#14130c", "b": "#e0d6aa", "B": "#6cff9e"], 3)
+    SP["bossRoi"] = creerSprite(BOSS_ROI_LIGNES, BOSS_ROI_PAL)
     SP["dague"] = creerSprite(d("dague"), p("dague"))
     SP["os"] = creerSprite(d("os"), p("os"))
     SP["osC"] = creerSprite(d("os"), p("osC"))
@@ -323,8 +324,8 @@ func chargerSprites() {
     SP["chauveAmi"] = creerSprite(d("chauve"), ["k": "#0d0a12", "p": "#3a6aff", "e": "#ffffff"])
     SP["chauveAmi2"] = creerSprite(d("chauve2"), ["k": "#0d0a12", "p": "#3a6aff", "e": "#ffffff"])
     SP["craneAmi"] = creerSprite(d("crane"), p("crane"), 2)
-    SP["portraitNyctale"] = creerSprite(d("chauve"), ["k": "#0d0a12", "p": "#6a2a5a", "e": "#ff3b4f"], 2)
-    SP["portraitRoi"] = creerSprite(d("squelette"), ["k": "#14130c", "b": "#e0d6aa", "B": "#6cff9e"], 2)
+    SP["portraitNyctale"] = creerSprite(recadrer(BOSS_NYCTALE_LIGNES, 26, 40), BOSS_NYCTALE_PAL)
+    SP["portraitRoi"] = creerSprite(recadrer(BOSS_ROI_LIGNES, 28, 40), BOSS_ROI_PAL)
     SP["bouclierAura"] = spriteToile(creerDisque(9.5, "#ff5a6a", 0.55, 8.5))
     SP["coeur"] = creerSprite([".rr.rr.", "rWrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], ["r": "#e0303f", "W": "#ffd0d0"])
     SP["orbeRouge"] = spriteToile(creerDisque(2.6, "#ff3b3b"))
@@ -342,4 +343,19 @@ func chargerSprites() {
     for k in ICONES_CLES { if let ic = ICONES[k] { SPicones[k] = creerSprite(ic.0, ic.1, 2) } }
     SPiconesP = [:]
     for k in ICONES_CLES { if let ic = ICONES[k] { SPiconesP[k] = creerSprite(ic.0, ic.1, 1) } }
+}
+
+/// haut d'un grand sprite, centré, pour les portraits des dialogues
+func recadrer(_ l: [String], _ hauteur: Int, _ largeur: Int) -> [String] {
+    let w = l.first?.count ?? 0, x0 = max(0, (w - largeur) / 2)
+    return l.prefix(hauteur).map { String(Array($0)[x0..<min(w, x0 + largeur)]) }
+}
+/// 2e image du vol : le bout des ailes (tiers gauche et droit) remonte d'un pixel
+func battreAiles(_ l: [String]) -> [String] {
+    guard let w = l.first?.count, w > 6 else { return l }
+    let a = w / 3, b = w - w / 3
+    var g = l.map { Array($0) }
+    for y in 0..<(g.count - 1) { for x in 0..<w where x < a || x >= b { g[y][x] = g[y + 1][x] } }
+    for x in 0..<w where x < a || x >= b { g[g.count - 1][x] = "." }
+    return g.map { String($0) }
 }

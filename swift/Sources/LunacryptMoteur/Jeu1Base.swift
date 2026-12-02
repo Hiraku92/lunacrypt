@@ -436,4 +436,4 @@ func solideTir(_ x: Double, _ y: Double) -> Bool {
     if x < 0 || x > Double(ARW) || y < -4 || y > Double(ARH) { return true }
     return caseGrille(Int(Math.floor(x / Double(TUILE))), Int(Math.floor(y / Double(TUILE)))) == "#"
 }
-func centreY(_ e: Ennemi) -> Double { if e.type == "comte" { return e.y - 30 }; return e.y - (e.boss ? e.r : 4) - (e.vol ? 5 : 0) }
+func centreY(_ e: Ennemi) -> Double { if e.type == "comte" { return e.y - 30 }; if e.type == "roi" { return e.y - 22 }; if e.type == "nyctale" { return e.y - 24 }; return e.y - (e.boss ? e.r : 4) - (e.vol ? 5 : 0) }

@@ -37,11 +37,11 @@ let COMTE_DEMI: [String] = [
 ]
 let COMTE_LIGNES: [String] = COMTE_DEMI.map { r in r + String(r.dropLast().reversed()) }
 let COMTE_PAL: [Character: String] = ["k": "#08040c", "h": "#1c1428", "s": "#e4dcee", "S": "#a898c4", "e": "#ff2a3a", "w": "#ece6f4", "g": "#e3b44c", "v": "#4a1630", "c": "#1e0c1c", "R": "#8a1028", "r": "#d0263e", "b": "#0c0810"]
-let COMTE_ECH = 2.0
+let COMTE_ECH = 1.0
 
 // cape qui ondule : le bas de la cape se décale d'un pixel
 func comteOndule(_ l: [String]) -> [String] {
-    l.enumerated().map { (j, r) in j >= 19 ? "." + String(r.dropLast()) : r }
+    l.enumerated().map { (j, r) in j >= l.count * 3 / 4 ? "." + String(r.dropLast()) : r }
 }
 // cape déployée en ailes de chauve-souris (bords festonnés, nervures)
 func comteAiles(_ l: [String]) -> [String] {
@@ -68,15 +68,16 @@ func comteAiles(_ l: [String]) -> [String] {
 func spritesComte() {
     if SP["comte"] != nil { return }
     var rouge: [Character: String] = [:]
-    for k in COMTE_PAL.keys { rouge[k] = "#ff2a3a" }
-    let ailes = comteAiles(COMTE_LIGNES)
-    SP["comte"] = creerSprite(COMTE_LIGNES, COMTE_PAL)
-    SP["comte2"] = creerSprite(comteOndule(COMTE_LIGNES), COMTE_PAL)
-    SP["comteAiles"] = creerSprite(ailes, COMTE_PAL)
-    SP["comteAiles2"] = creerSprite(comteOndule(ailes), COMTE_PAL)
-    SP["comteRouge"] = creerSprite(COMTE_LIGNES, rouge)
-    SP["comteAilesRouge"] = creerSprite(ailes, rouge)
-    SP["portraitComte"] = creerSprite(Array(COMTE_LIGNES.prefix(12)), COMTE_PAL, 2)
+    // le Masqué (choisi par Benjamin) et sa phase 2 aux ailes déployées
+    for k in BOSS_COMTE_PAL.keys { rouge[k] = "#ff2a3a" }
+    for k in BOSS_COMTE_AILES_PAL.keys { rouge[k] = "#ff2a3a" }
+    SP["comte"] = creerSprite(BOSS_COMTE_LIGNES, BOSS_COMTE_PAL)
+    SP["comte2"] = creerSprite(comteOndule(BOSS_COMTE_LIGNES), BOSS_COMTE_PAL)
+    SP["comteAiles"] = creerSprite(BOSS_COMTE_AILES_LIGNES, BOSS_COMTE_AILES_PAL)
+    SP["comteAiles2"] = creerSprite(battreAiles(BOSS_COMTE_AILES_LIGNES), BOSS_COMTE_AILES_PAL)
+    SP["comteRouge"] = creerSprite(BOSS_COMTE_LIGNES, rouge)
+    SP["comteAilesRouge"] = creerSprite(BOSS_COMTE_AILES_LIGNES, rouge)
+    SP["portraitComte"] = creerSprite(recadrer(BOSS_COMTE_LIGNES, 26, 34), BOSS_COMTE_PAL)
 }
 
 func creerComte() -> Ennemi {
@@ -285,7 +286,7 @@ func dessinerComte(_ e: Ennemi) {
     // traînées de la ruée
     for tr in e.traces {
         let s = sp("comteRouge")
-        dessinerSprite(s, OX + tr.x - Double(s.w), OY + tr.y - vole - Double(s.h) * 2 + 4, 1, false, tr.t / 0.35 * 0.45, COMTE_ECH)
+        dessinerSprite(s, OX + tr.x - Double(s.w) * COMTE_ECH / 2, OY + tr.y - vole - Double(s.h) * COMTE_ECH + 4, 1, false, tr.t / 0.35 * 0.45, COMTE_ECH)
     }
     if e.alpha <= 0.02 { return }
     ombre(OX + e.x, OY + e.y + 4, Math.round(22 * Math.min(1, e.alpha + 0.3)))
@@ -296,16 +297,6 @@ func dessinerComte(_ e: Ennemi) {
     dessinerSprite(s0, sx, sy, 1, false, e.alpha, COMTE_ECH)
     if e.flash > 0 { dessinerSprite(s0, sx, sy, 1, true, 0.8 * e.alpha, COMTE_ECH) }
     else if e.intangible && e.mode == "transfo" { dessinerSprite(s0, sx, sy, 1, true, 0.25 + 0.25 * Math.sin(G.t * 30), COMTE_ECH) }
-    // yeux qui brillent (et filent quand il vise ou fonce)
-    let off = e.ailes ? 10 * COMTE_ECH : 0, ey = sy + 6 * COMTE_ECH
-    let vif = e.mode == "vise" || e.mode == "ruee" || p2
-    ctx.globalAlpha = e.alpha * (vif ? 1 : 0.7)
-    ctx.fillStyle = "#ffd0d6"
-    for ex in [7.0, 13.0] {
-        let x = Math.round(sx + off + ex * COMTE_ECH)
-        ctx.fillRect(x, Math.round(ey), 2, 1)
-        if vif { ctx.globalAlpha = 0.5 * e.alpha; ctx.fillStyle = "#ff2a3a"; ctx.fillRect(x - 3, Math.round(ey), 3, 1); ctx.fillRect(x + 2, Math.round(ey), 3, 1); ctx.globalAlpha = e.alpha; ctx.fillStyle = "#ffd0d6" }
-    }
     ctx.globalAlpha = 1
 }
 
