@@ -40,7 +40,7 @@ final class JeuViewController: UIViewController, Hote, GKGameCenterControllerDel
     private var migration: WKWebView?
     // démonstration automatique (tests dans le simulateur) : -demo
     private let enDemo = ProcessInfo.processInfo.arguments.contains("-demo")
-    private var demoEtape = -1, demoT = 0.0
+    private var demoEtape = -1
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -249,14 +249,19 @@ final class JeuViewController: UIViewController, Hote, GKGameCenterControllerDel
     }
 
     // ------------------------------------------------------------------ démonstration (simulateur)
+    // Le script de test écrit le numéro d'étape voulu dans Documents/etape.txt ; l'app installe la scène
+    // et répond dans Documents/pret.txt, puis le script prend la capture.
+    private var demoLu = 0.0
     private func avancerDemo(_ dt: Double) {
-        demoT -= dt
-        if demoT > 0 { return }
-        demoEtape += 1
-        if demoEtape < DEMO_ETAPES.count {
-            demo(DEMO_ETAPES[demoEtape])
-            print("DEMO " + DEMO_ETAPES[demoEtape])
-            demoT = 5
-        }
+        demoLu -= dt
+        if demoLu > 0 { return }
+        demoLu = 0.25
+        let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        guard let txt = try? String(contentsOf: doc.appendingPathComponent("etape.txt"), encoding: .utf8),
+              let n = Int(txt.trimmingCharacters(in: .whitespacesAndNewlines)), n != demoEtape, n >= 0, n < DEMO_ETAPES.count else { return }
+        demoEtape = n
+        demo(DEMO_ETAPES[n])
+        print("DEMO " + DEMO_ETAPES[n])
+        try? String(n).write(to: doc.appendingPathComponent("pret.txt"), atomically: true, encoding: .utf8)
     }
 }

@@ -1,0 +1,12 @@
+DEMO accueil
+DEMO carte
+DEMO monde1
+DEMO dons
+DEMO pause
+DEMO monde2-comte
+DEMO comte-phase2
+DEMO monde3-boss
+DEMO sanctuaire
+DEMO dialogue
+DEMO fin
+DEMO reglages

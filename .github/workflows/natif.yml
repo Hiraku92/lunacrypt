@@ -50,16 +50,25 @@ jobs:
           echo "Simulateur : $DEV"
           xcrun simctl boot "$DEV" || true
           xcrun simctl bootstatus "$DEV" -b
+          sleep 20
+          ID=io.github.hiraku92.lunacrypt.natif
           xcrun simctl install "$DEV" build-sim/Build/Products/Debug-iphonesimulator/LunacryptNatif.app
           mkdir -p captures
-          xcrun simctl launch --console-pty "$DEV" io.github.hiraku92.lunacrypt.natif -demo > captures/journal.txt 2>&1 &
+          xcrun simctl launch "$DEV" "$ID" -demo
+          sleep 8
+          DOC="$(xcrun simctl get_app_container "$DEV" "$ID" data)/Documents"
+          mkdir -p "$DOC"
           i=0
           for etape in accueil carte monde1 dons pause monde2-comte comte-phase2 monde3-boss sanctuaire dialogue fin reglages; do
-            for k in $(seq 1 40); do grep -q "DEMO $etape" captures/journal.txt && break; sleep 0.5; done
-            sleep 3.5
+            echo $i > "$DOC/etape.txt"
+            for k in $(seq 1 40); do [ "$(cat "$DOC/pret.txt" 2>/dev/null)" = "$i" ] && break; sleep 0.5; done
+            echo "étape $etape prête : $(cat "$DOC/pret.txt" 2>/dev/null)"
+            xcrun simctl launch "$DEV" "$ID" -demo > /dev/null 2>&1 || true   # remet l'app au premier plan
+            sleep 3
             i=$((i+1))
             xcrun simctl io "$DEV" screenshot "captures/$(printf %02d $i)-$etape.png"
           done
+          xcrun simctl spawn "$DEV" log show --last 10m --predicate 'process == "LunacryptNatif"' --style compact > captures/journal.txt 2>&1 || true
           ls -l captures
 
       - uses: actions/upload-artifact@v4
