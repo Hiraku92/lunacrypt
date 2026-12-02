@@ -37,7 +37,7 @@ targets:
     info:
       path: AppNatif/Info.plist
       properties:
-        CFBundleDisplayName: "Lunacrypt β"
+        CFBundleDisplayName: "Lunacrypt Beta"
         LSRequiresIPhoneOS: true
         UIRequiresFullScreen: true
         UIStatusBarHidden: true

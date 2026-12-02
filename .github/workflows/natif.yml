@@ -95,5 +95,5 @@ jobs:
           mkdir -p Payload && cp -R "$APP" Payload/
           zip -qry LunacryptNatif.ipa Payload
           gh release delete natif -y --cleanup-tag || true
-          gh release create natif LunacryptNatif.ipa --prerelease --title "Lunacrypt β (Swift)" \
+          gh release create natif LunacryptNatif.ipa --prerelease --title "Lunacrypt Beta (Swift)" \
             --notes "Version native en Swift, compilée depuis ${GITHUB_SHA::7}. S'installe à côté de Lunacrypt."
