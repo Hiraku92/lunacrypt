@@ -10,3 +10,4 @@ swift/.build/
 swift/captures/
 swift/sons/
 AppNatif/Info.plist
+swift/sim/
