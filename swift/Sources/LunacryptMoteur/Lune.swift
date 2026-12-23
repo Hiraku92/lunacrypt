@@ -202,7 +202,7 @@ func dessinerBoutonLune() {
     }
     ctx.globalAlpha = 1
     if actif {
-        let reste = Math.max(G.croissantT / 3.4, G.eclipseT / 4, G.rousseT / 6)
+        let reste = Math.max(G.croissantT / 3.4, Math.max(G.eclipseT / 4, G.rousseT / 6))
         barre(cx - 10, cy - r - 7, 20, reste, "#9ac4ff")
     }
 }
