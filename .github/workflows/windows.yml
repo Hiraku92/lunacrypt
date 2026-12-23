@@ -102,7 +102,9 @@ jobs:
 
       - name: Diagnostic 14001
         run: |
-          foreach ($o in 'swift-build', 'swift-test', 'swift-package') { & $o --version; Write-Host "$o : $LASTEXITCODE" }
+          $ErrorActionPreference = 'Continue'
+          foreach ($o in 'swift-build', 'swift-test', 'swift-package') { cmd /c "$o --version 2>&1"; Write-Host "$o : $LASTEXITCODE" }
+          Start-Sleep 3
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'SideBySide' } -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object Message
           $outils = Split-Path (Get-Command swift-build.exe).Source
           Get-ChildItem $outils -Directory | ForEach-Object { "$($_.Name) : $((Get-ChildItem $_ | ForEach-Object Name) -join ' ')" }
