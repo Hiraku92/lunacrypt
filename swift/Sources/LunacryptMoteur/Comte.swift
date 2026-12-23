@@ -82,7 +82,7 @@ func spritesComte() {
 
 func creerComte() -> Ennemi {
     spritesComte()
-    let pv = Math.round(620 * multPv())
+    let pv = Math.round(620 * multPv() * REGLAGES.boss)
     G.pieges = []; G.fxBats = []; G.teinte = 0; G.flashR = 0
     let e = Ennemi()
     e.type = "comte"; e.boss = true; e.x = Double(ARW) / 2; e.y = 70; e.r = 10; e.pv = pv; e.pvMax = pv; e.contact = 16; e.xp = 45; e.vol = true

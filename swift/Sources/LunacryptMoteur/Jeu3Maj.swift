@@ -165,7 +165,8 @@ func maj(_ dt: Double) {
         it += 1
         t.vie -= dt; t.rot += dt * 14
         // le boomerang revient vers la main
-        if t.boom && !t.retour && t.vie < 1.75 { t.retour = true; t.vie = 2; t.touches.removeAll() }
+        t.vole += Math.hypot(t.vx, t.vy) * dt
+        if t.boom && !t.retour && (t.vole > 150 || t.vie < 0.1) { t.retour = true; t.vie = 2.5; t.touches.removeAll() }
         if t.retour {
             let bx = h.x - t.x, by = h.y - 5 - t.y, bd = Math.max(0.1, Math.hypot(bx, by)), v = Math.hypot(t.vx, t.vy)
             t.vx = bx / bd * v; t.vy = by / bd * v; t.a = Math.atan2(by, bx)

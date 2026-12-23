@@ -31,7 +31,7 @@ jobs:
       - name: Jouer
         run: |
           cd swift
-          bash outils/equilibrage.sh "$(swift build -c release --show-bin-path)/lunacrypt-outil" "$(head -1 outils/parties.txt)" ../sortie ${{ matrix.part }} 8
+          bash outils/equilibrage.sh "$(swift build -c release --show-bin-path)/lunacrypt-outil" outils/parties.txt ../sortie ${{ matrix.part }} 8
       - uses: actions/upload-artifact@v4
         with:
           name: parties-${{ matrix.part }}
@@ -50,7 +50,7 @@ jobs:
         run: |
           mkdir -p sortie
           cat parties/bot-*.txt > sortie/bot.jsonl
-          cat parties/campagne-*.txt > sortie/campagnes.txt
+          for f in parties/campagne-*.txt; do v=${f#parties/campagne-}; sed "s/^/${v%%-campagne*} /" "$f"; done > sortie/campagnes.txt
           python3 swift/outils/bilan.py sortie | tee sortie/bilan.txt
       - uses: actions/upload-artifact@v4
         with:

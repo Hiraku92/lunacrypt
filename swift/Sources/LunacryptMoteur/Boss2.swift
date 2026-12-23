@@ -7,7 +7,7 @@ let BOSS_NOUVEAUX: Set<String> = ["dame", "diva", "lune"]
 
 func creerBoss2(_ type: String) -> Ennemi {
     let base: Double = ["dame": 600, "diva": 620, "lune": 860][type] ?? 600
-    let e = Ennemi(), pv = Math.round(base * multPv())
+    let e = Ennemi(), pv = Math.round(base * multPv() * REGLAGES.boss)
     e.type = type; e.boss = true; e.x = Double(ARW) / 2; e.y = type == "lune" ? 74 : 66
     e.r = type == "lune" ? 22 : 12
     e.pv = pv; e.pvMax = pv; e.contact = 17; e.xp = 45; e.vol = type != "dame"; e.mode = "intro"; e.cycle = -1; e.apparition = 1.2
