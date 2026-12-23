@@ -75,7 +75,13 @@ func choisirDon(_ d: Don) {
     if p.dons[d.id] == nil { p.donsOrdre.append(d.id) }
     p.dons[d.id] = (p.dons[d.id] ?? 0) + 1
     p.enAttente -= 1
-    SFX.jouer(d.id == "soin" ? "soin" : "choix")
+    G.donRare = 0
+    if d.rare == 3 {
+        p.fusions += 1; compter("fusions")
+        toast("FUSION : " + nomDon(d)); G.flashL = 0.3
+        etincelles(G.heros.x, G.heros.y - 6, "#ffd27a", 30, 90)
+    }
+    SFX.jouer(d.id == "soin" ? "soin" : (d.rare == 3 ? "niveau" : "choix"))
     if p.enAttente > 0 { tirerOffres(); plusTard(0.2) { SFX.jouer("niveau") } }
     else { G.scene = "jeu"; G.donDepart = false }
 }
@@ -177,7 +183,7 @@ func spriteDe(_ e: Ennemi) -> Sprite {
     case "gardien": return sp("bossGardien")
     case "comte": return sp("comte")
     case "roi": return sp("bossRoi")
-    default: return sp("squeletteA")
+    default: return BOSS_NOUVEAUX.contains(e.type) ? spriteBoss2(e) : (sprite2(e) ?? sp("squeletteA"))
     }
 }
 
@@ -272,6 +278,8 @@ func dessinerMonde() {
     ctx.drawImage(decorCnv, 0, 0)
     dessinerDecorVivant()
     if G.sanctuaire != nil { dessinerAutel() }
+    dessinerAttaquesSol()
+    dessinerSpecial()
     // âmes au sol
     for a in G.ames {
         let x = OX + a.x, y = OY + a.y - (G.nettoyee ? 0 : Math.round(Math.sin(a.t * 4) * 1.5))
@@ -298,7 +306,7 @@ func dessinerMonde() {
             disquePix(ctx, OX + e.x, OY + e.y, r, C.accent, 0.6, r - 1.2)
             ctx.globalAlpha = 1
         }
-        if e.mode == "vise" {
+        if e.mode == "vise" && ["archer", "chevalier", "nyctale", "gardien", "roi", "chauve", "crane"].contains(e.type) {
             ctx.fillStyle = "#ff3b3b"
             ctx.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 30)
             var k = 6.0
@@ -316,26 +324,37 @@ func dessinerMonde() {
             ombre(OX + h.x, OY + h.y + 3, 12)
             if h.inv > 0 && Int(Math.floor(h.inv * 14)) % 2 != 0 { continue }
             let s = h.bouge && Int(Math.floor(h.marche * 7)) % 2 != 0 ? sp("heros2") : sp("heros")
+            if h.s.reflet > 0 { let q = posReflet(); dessinerSprite(s, OX + q.x - 7, OY + q.y - 14, -h.face, true, 0.28 + 0.1 * Math.sin(G.t * 5)) }
+            if h.s.elan > 0 && h.course > 0.7 { for k in 1..<4 { dessinerSprite(s, OX + h.x - 7 - h.allureX * 0.03 * Double(k), OY + h.y - 14 - h.allureY * 0.03 * Double(k), h.face, true, 0.2 - Double(k) * 0.05) } }
             dessinerSprite(s, OX + h.x - 7, OY + h.y - 14 + (h.bouge ? 0 : Math.round(Math.sin(G.t * 3) * 0.6)), h.face, false)
+            if h.dansEau {
+                // le bas du corps disparaît sous l'eau
+                ctx.globalAlpha = 0.6; ctx.fillStyle = "#2a7a86"; ctx.fillRect(Math.round(OX + h.x - 6), Math.round(OY + h.y - 1), 12, 4); ctx.globalAlpha = 1
+                ctx.fillStyle = "#bff4ee"; ctx.fillRect(Math.round(OX + h.x - 7 + Math.sin(G.t * 5)), Math.round(OY + h.y - 1), 14, 1)
+            }
             continue
         }
         if e.type == "comte" { dessinerComte(e); continue }
+        if BOSS_NOUVEAUX.contains(e.type) { dessinerHaloBoss2(e) }
         let s = spriteDe(e), ech = e.echelle
         let fl = e.vol ? (6 + Math.round(Math.sin(e.anim * 5) * 1.5)) * ech : 0
-        ombre(OX + e.x, OY + e.y + e.r - 2, Math.max(8, Math.round(Double(s.w) * ech * 0.7)))
+        if !e.plonge { ombre(OX + e.x, OY + e.y + e.r - 2, Math.max(8, Math.min(40, Math.round(Double(s.w) * ech * 0.7)))) }
         let sx2 = OX + e.x - Double(s.w) * ech / 2, sy2 = OY + e.y + e.r - Double(s.h) * ech - fl
         let alpha = e.alpha * (e.boss && e.mode == "intro" ? Math.min(1, e.t + 0.1) : 1)
         if e.elite {
-            // contour doré des élites
+            // contour de la couleur de l'affixe
+            let ca = affixeDe(e).col
             for (ox, oy) in [(-1.0, 0.0), (1, 0), (0, -1), (0, 1)] { dessinerSprite(s, sx2 + ox, sy2 + oy, e.face, true, 0.5 * alpha, ech) }
-            if Math.random() < 0.06 { G.parts.append(Part(x: e.x + (Math.random() - 0.5) * 10, y: centreY(e) - 4, vx: 0, vy: -12, t: 0.5, col: "#ffd27a", g: 0)) }
+            if Math.random() < 0.06 { G.parts.append(Part(x: e.x + (Math.random() - 0.5) * 10, y: centreY(e) - 4, vx: 0, vy: -12, t: 0.5, col: ca, g: 0)) }
         }
         dessinerSprite(s, sx2, sy2, e.face, false, alpha, ech)
         if e.flash > 0 { dessinerSprite(s, sx2, sy2, e.face, true, 0.85 * e.alpha, ech) }
         else if e.gel > 0 { dessinerSprite(s, sx2, sy2, e.face, true, 0.22 * e.alpha, ech) }
-        if !e.boss && e.pv < e.pvMax { barre(OX + e.x - 5, sy2 - 4, 10, e.pv / e.pvMax, e.elite ? "#ffb347" : "#e0303f") }
+        if !e.boss && e.pv < e.pvMax { barre(OX + e.x - 5, sy2 - 4, 10, e.pv / e.pvMax, e.elite ? affixeDe(e).col : "#e0303f") }
+        dessinerDetail2(e)
     }
     dessinerPieges(true)
+    dessinerAttaquesDessus()
     // compagnons
     for a in G.allies {
         let s = a.oscar ? sp("craneAmi") : (Int(Math.floor(a.anim * 9)) % 2 != 0 ? sp("chauveAmi2") : sp("chauveAmi"))
@@ -360,12 +379,30 @@ func dessinerMonde() {
             ctx.globalAlpha = 1; ctx.fillStyle = t.crit ? "#ffd27a" : "#ffffff"; ctx.fillRect(x, y, 2, 2)
             continue
         }
+        if t.sorte == "orbe" {
+            // l'orbe lunaire laisse une petite traîne
+            for k in 1..<4 { poserDisque(OX + t.x - Math.cos(t.a) * Double(k) * 3.5, OY + t.y - Math.sin(t.a) * Double(k) * 3.5, 3.4 - Double(k) * 0.7, "#b9a0ff", 0.35 - Double(k) * 0.08) }
+            let o = sp("orbeLune")
+            ctx.drawImage(t.crit ? o.bn : o.n, Math.round(OX + t.x - Double(o.w) / 2), Math.round(OY + t.y - Double(o.h) / 2)); continue
+        }
         ctx.save()
         ctx.translate(x, y)
         ctx.rotate(t.a + Math.PI / 2)
-        ctx.globalAlpha = 0.25; ctx.fillStyle = "#dfe6ff"; ctx.fillRect(0, 3, 1, 8); ctx.globalAlpha = 1
-        ctx.drawImage(t.crit ? sp("dague").bn : sp("dague").n, -1, -3)
+        if t.sorte == "faux" {
+            let o = sp("arcFaux"), k = 1 + (0.27 - Math.min(0.27, t.vie)) * 1.6
+            ctx.globalAlpha = Math.min(1, t.vie * 9); ctx.scale(k * 1.5, k * 1.2)
+            ctx.drawImage(t.crit ? o.bn : o.n, -Double(o.w) / 2, -Double(o.h) / 2)
+        } else if t.sorte == "arbalete" {
+            let o = sp("carreau")
+            ctx.globalAlpha = 0.3; ctx.fillStyle = "#dfe6ff"; ctx.fillRect(-1, 5, 2, 14); ctx.globalAlpha = 1
+            ctx.drawImage(t.crit ? o.bn : o.n, -Double(o.w / 2), -Double(o.h / 2))
+        } else {
+            if t.boom { ctx.rotate(G.t * 22) }
+            ctx.globalAlpha = 0.25; ctx.fillStyle = "#dfe6ff"; if !t.boom { ctx.fillRect(0, 3, 1, 8) }; ctx.globalAlpha = 1
+            ctx.drawImage(t.crit ? sp("dague").bn : sp("dague").n, -1, -3)
+        }
         ctx.restore()
+        ctx.globalAlpha = 1
     }
     // lames orbitales
     if h.s.orbes > 0 {
@@ -402,7 +439,7 @@ func dessinerMonde() {
             ctx.fillStyle = "#dfe6ff"; ctx.fillRect(1, -1, 2, 3)
             ctx.fillStyle = "#c23040"; ctx.fillRect(-6, -1, 1, 3)
             ctx.restore()
-        } else {
+        } else if ["petale", "note", "eclat", "toile", "goutte", "spore", "lameLune"].contains(b.sorte) { dessinerTirE2(b) } else {
             let k = b.sorte == "orbeV" ? "Vert" : (b.sorte == "orbeO" ? "Or" : "Rouge")
             ctx.drawImage(spT("orbe" + k + "Halo"), x - 5, y - 5)
             ctx.drawImage(spT("orbe" + k), x - 3, y - 3)
@@ -412,6 +449,7 @@ func dessinerMonde() {
     // particules
     for q in G.parts { ctx.globalAlpha = Math.min(1, q.t * 4); ctx.fillStyle = q.col; ctx.fillRect(Math.round(OX + q.x), Math.round(OY + q.y), 1, 1) }
     ctx.globalAlpha = 1
+    dessinerPouvoirs()
     // barre de vie du héros
     barre(OX + h.x - 8, OY + h.y - 20, 16, h.pv / h.pvMax, "#4ccf6a")
     mini(ctx, Math.ceil(h.pv), OX + h.x, OY + h.y - 26, "#c8ffd2")
@@ -421,8 +459,43 @@ func dessinerMonde() {
     }
     ctx.globalAlpha = 1
     ctx.restore()
+    dessinerAmbiance()
     dessinerTeinteComte()
-    if C.obscur { dessinerObscurite() }
+    if C.obscur || G.nuitT > 0 || G.partie!.pactes.contains("nuit") { dessinerObscurite() }
+    // vie basse : le bord de l'écran bat comme un cœur
+    if h.pv > 0 && h.pv < h.pvMax * 0.3 && G.scene == "jeu" {
+        let a = 0.16 + 0.14 * Math.max(0, Math.sin(G.t * 6)), lw = Double(LW), lh = Double(LH)
+        ctx.fillStyle = "#c0101f"
+        for k in 0..<4 { let d = Double(k) * 3; ctx.globalAlpha = a * (1 - Double(k) * 0.24); ctx.fillRect(d, d, 3, lh - d * 2); ctx.fillRect(lw - d - 3, d, 3, lh - d * 2); ctx.fillRect(d + 3, lh - d - 3, lw - d * 2 - 6, 3) }
+        ctx.globalAlpha = 1
+    }
+}
+
+/// tirs ennemis des nouveaux mondes
+func dessinerTirE2(_ b: TirE) {
+    let x = Math.round(OX + b.x), y = Math.round(OY + b.y), a = Math.atan2(b.vy, b.vx)
+    if b.retard > 0 { poserDisque(x, y, 4, "#ffffff", 0.3, 2.6) }
+    switch b.sorte {
+    case "goutte":
+        poserDisque(x, y, 4.5, "#58e0d0", 0.3); poserDisque(x, y, 2.6, "#7ff0e4", 1)
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 1, y - 1, 1, 1)
+        ctx.globalAlpha = 0.5; ctx.fillStyle = "#58e0d0"; ctx.fillRect(Math.round(x - Math.cos(a) * 4), Math.round(y - Math.sin(a) * 4), 1, 1); ctx.globalAlpha = 1
+    case "spore":
+        poserDisque(x, y, 5, "#b86ad0", 0.28); poserDisque(x, y, 2.6, "#d49af0", 1)
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y - 1, 1, 1)
+    case "note":
+        let s = sp("note")
+        poserDisque(x, y, 5, "#ffd86a", 0.25)
+        ctx.drawImage(s.n, Math.round(x - Double(s.w) / 2), Math.round(y - Double(s.h) / 2) + flotte(9, 1, b.x))
+    case "lameLune":
+        let s = sp("croissantTir")
+        poserDisque(x, y, 7, "#b9a0ff", 0.25)
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(s.n, -Double(s.w) / 2, -Double(s.h) / 2); ctx.restore()
+    default:
+        let s = sp(b.sorte)
+        poserDisque(x, y, 4.5, b.sorte == "petale" ? "#ff5fa2" : (b.sorte == "eclat" ? "#b9a0ff" : "#ffffff"), 0.28)
+        ctx.save(); ctx.translate(x, y); ctx.rotate(b.sorte == "petale" ? a + Math.sin(G.t * 8 + b.x) * 0.5 : a); ctx.drawImage(s.n, -Double(s.w) / 2, -Double(s.h) / 2); ctx.restore()
+    }
 }
 
 let BAYER: [Float] = [0, 0.5, 0.75, 0.25]
@@ -441,7 +514,7 @@ func dessinerObscurite() {
             }
         }
     }
-    ajout(OX + h.x, OY + h.y - 6, 58)
+    ajout(OX + h.x, OY + h.y - 6, G.nuitT > 0 ? 50 : 58)
     for l in G.lumieres { ajout(OX + l.x, OY + l.y, l.r + Math.sin(G.t * 9 + l.x) * 1.5) }
     for t in G.tirs { ajout(OX + t.x, OY + t.y, 10) }
     for a in G.ames { ajout(OX + a.x, OY + a.y, 8) }
@@ -454,6 +527,12 @@ func dessinerObscurite() {
     if h.s.orbes > 0 { ajout(OX + h.x, OY + h.y - 5, 24) }
     if G.nettoyee { ajout(OX + Double(ARW) / 2, OY - 6, 22) }
     if G.sanctuaire != nil { ajout(OX + Double(ARW) / 2, OY + autelY() - 8, 46) }
+    if let q = G.special { ajout(OX + q.x, OY + q.y - 8, 42) }
+    for z in G.zones where z.sorte != "ronce" && z.sorte != "toile" { ajout(OX + z.x, OY + z.y, z.r + 10) }
+    for f in G.frappes { ajout(OX + f.x, OY + f.y, f.r + 10) }
+    for r in G.rayons { var k = 0.0; while k < r.l { ajout(OX + r.x + Math.cos(r.a) * k, OY + r.y + Math.sin(r.a) * k, r.attente > 0 ? 7 : 15); k += 12 } }
+    if G.croissantT > 0 { ajout(OX + h.x, OY + h.y - 5, 72) }
+    if G.mareeT > 0 { ajout(OX + h.x, OY + h.y, G.mareeY + 20) }
     for a in G.allies { ajout(OX + a.x, OY + a.y, 12) }
     for c in G.chutes { ajout(OX + c.x, OY + c.y, 10) }
     for x in G.explosions { ajout(OX + x.x, OY + x.y, 28) }
@@ -488,8 +567,13 @@ func dessinerHud() {
     if p.tuto { texte(ctx, L("TUTORIEL", "TUTORIAL"), Double(LW) / 2, y0 + 7, "#b9b2d6", 1, "c") }
     else {
         texte(ctx, p.quotidien ? L("NUIT DU JOUR", "NIGHT OF THE DAY") : nomChap(p.ch), Double(LW) / 2, y0 + 3, "#b9b2d6", 1, "c")
-        let ts = G.typeSalle, rouge = ts == "boss" || ts == "champion"
-        texte(ctx, ts == "boss" ? "BOSS" : (ts == "champion" ? "CHAMPION" : L("SALLE ", "ROOM ") + String(p.salle + 1) + "/" + String(p.total)), Double(LW) / 2, y0 + 12, rouge ? "#ff6a5a" : (ts == "sanctuaire" ? "#7fffb0" : "#f2eefc"), 1, "c")
+        let ts = G.typeSalle, couleurs = ["boss": "#ff6a5a", "champion": "#ff6a5a", "sanctuaire": "#7fffb0", "colporteur": "#ffb347", "pacte": "#ff5a6a", "epreuve": "#ffd27a"]
+        var nomS = L("SALLE ", "ROOM ") + String(p.salle + 1) + "/" + String(p.total)
+        if ts == "boss" { nomS = "BOSS" } else if ts == "champion" { nomS = "CHAMPION" }
+        else if ts == "epreuve" && !G.nettoyee { nomS = L("VAGUE ", "WAVE ") + String(3 - G.vagues) + "/3" }
+        texte(ctx, nomS, Double(LW) / 2, y0 + 12, couleurs[ts] ?? "#f2eefc", 1, "c")
+        // lunes noires de la partie
+        for k in 0..<p.noires { poserDisque(Double(26 + k * 5), y0 + 6, 2, "#0a0612", 1); poserDisque(Double(26 + k * 5), y0 + 6, 2.4, "#c0a8ff", 0.9, 1.4) }
     }
     let ws = Double(largeurTexte(String(p.ames))), saut = G.bump > 0 ? -Math.round(Math.sin(G.bump / 0.22 * Math.PI) * 2) : 0
     texte(ctx, String(p.ames), Double(LW) - 5, y0 + 12 + saut, G.bump > 0 ? "#bfe0ff" : "#f2eefc", 1, "d")
@@ -510,7 +594,9 @@ func dessinerHud() {
         ctx.fillStyle = "#07050c"; ctx.fillRect(x, by + 11, w, 4)
         ctx.fillStyle = "#c0202f"; ctx.fillRect(x, by + 11, Math.round(w * Math.max(0, boss.pv / boss.pvMax)), 4)
         ctx.fillStyle = "#ff8a8a"; ctx.fillRect(x, by + 11, Math.round(w * Math.max(0, boss.pv / boss.pvMax)), 1)
-        if boss.type == "comte" && boss.phase == 1 { ctx.fillStyle = "#ffd27a"; ctx.fillRect(x + Math.round(w / 2), by + 10, 1, 6) }
+        // repères : la vie à laquelle le boss change
+        let seuils: [Double] = boss.type == "lune" ? [0.8, 0.6, 0.4, 0.2] : (["comte", "dame", "diva"].contains(boss.type) ? [0.5] : [])
+        for q in seuils where boss.pv > boss.pvMax * q { ctx.fillStyle = "#ffd27a"; ctx.fillRect(x + Math.round(w * q), by + 10, 1, 6) }
     }
 }
 

@@ -699,6 +699,9 @@ public final class EffetsSonores {
         case "foudre": ecart = 90
         case "explosion": ecart = 70
         case "esquive": ecart = 80
+        case "arbalete", "orbeTir": ecart = 90
+        case "faux", "bulles", "eau", "ronce", "racines", "vise", "poing", "soinEnnemi": ecart = 120
+        case "onde", "note", "spore", "toile", "corbeau", "loup", "lameLune", "rayon", "danse": ecart = 140
         default: ecart = 0
         }
         if ecart > 0, let d = dernier[nom], now - d < ecart { return }
@@ -885,6 +888,97 @@ public final class EffetsSonores {
         case "transfo":
             cloche(49, t, 5, 0.17, 0.8, [(0.5, 0.7), (1, 1), (1.19, 0.6), (1.5, 0.4), (2, 0.3)])
             souffle(t, 1.6, 0.08, "lowpass", 200, 3000, 1, 0.6, 0.6)
+        // ---- grande mise à jour : armes et lune
+        case "arbalete":
+            ton("triangle", 180 * v(), 70, t, 0.07, 0.12, 0.08)
+            souffle(t, 0.05, 0.09, "highpass", 2200, nil, 0.8, 0.08)
+            souffle(t + 0.03, 0.16, 0.05, "bandpass", 1500 * v(), 500, 1.6, 0.12)
+        case "faux":
+            souffle(t, 0.19, 0.085, "bandpass", 700 * v(), 3400, 1.1, 0.12, 0.05)
+            ton("sine", 1480 * v(), 1240, t + 0.05, 0.14, 0.014, 0.35)
+        case "orbeTir":
+            ton("sine", 740 * v(), 990, t, 0.16, 0.04, 0.45, 0.02)
+            ton("triangle", 1480 * v(), 1980, t, 0.08, 0.01, 0.4, 0.01)
+        case "lunePrete":
+            for (i, f) in [659.25, 987.77, 1318.5].enumerated() { cloche(f, t + Double(i) * 0.07, 1.4, 0.055, 0.65) }
+        case "pouvoir":
+            souffle(t, 0.7, 0.1, "lowpass", 300, 5200, 0.8, 0.5, 0.16)
+            ton("sine", 55, 110, t, 0.7, 0.2, 0.2, 0.05)
+            for (i, f) in [392.0, 587.33, 783.99, 1174.66].enumerated() { cloche(f, t + 0.12 + Double(i) * 0.03, 2, 0.05, 0.7) }
+        case "souffle":
+            souffle(t, 1, 0.09, "lowpass", 200, 3800, 0.8, 0.6, 0.35)
+            for (i, f) in [261.63, 392.0, 523.25, 783.99].enumerated() { cloche(f, t + 0.25 + Double(i) * 0.06, 2.2, 0.06, 0.65) }
+        case "achat":
+            for i in 0..<4 { ton("square", 1900 + Double(i) * 260 + alea() * 120, nil, t + Double(i) * 0.045, 0.05, 0.012, 0.3) }
+            cloche(1174.66, t + 0.16, 0.9, 0.05, 0.5)
+        case "coffre":
+            souffle(t, 0.12, 0.07, "bandpass", 420, 260, 5, 0.2)
+            for (i, f) in [523.25, 659.25, 783.99, 1046.5].enumerated() { cloche(f, t + 0.12 + Double(i) * 0.06, 1.3, 0.05, 0.55) }
+        case "pacte":
+            cloche(82.4, t, 3, 0.12, 0.7, [(1, 1), (1.19, 0.5), (1.5, 0.35), (2, 0.25)])
+            souffle(t, 0.9, 0.035, "bandpass", 1400, 380, 3, 0.7, 0.2)
+        case "serment":
+            for (i, f) in [783.99, 987.77, 1174.66, 1567.98].enumerated() { cloche(f, t + Double(i) * 0.09, 1.8, 0.05, 0.6) }
+        // ---- ennemis des nouveaux mondes
+        case "loup":
+            ton("sawtooth", 92 * v(), 70, t, 0.34, 0.045, 0.2, 0.05, lfo: 27, profondeur: 16)
+            souffle(t, 0.3, 0.03, "bandpass", 420, 300, 2, 0.2, 0.06)
+        case "mortLoup":
+            ton("triangle", 520 * v(), 210, t, 0.3, 0.06, 0.45, 0.02)
+            ton("sine", 140, 60, t, 0.16, 0.1, 0.1)
+        case "corbeau":
+            for i in 0..<2 { ton("sawtooth", 780 * v(), 520, t + Double(i) * 0.12, 0.09, 0.022, 0.35, 0.008, lfo: 62, profondeur: 90) }
+            souffle(t, 0.2, 0.025, "bandpass", 1700, 1100, 2.5, 0.3)
+        case "soinEnnemi":
+            ton("sine", 440 * v(), 660, t, 0.32, 0.028, 0.6, 0.06)
+        case "toile":
+            souffle(t, 0.13, 0.05, "bandpass", 2600 * v(), 900, 3, 0.2, 0.01)
+            ton("triangle", 900, 300, t, 0.1, 0.015, 0.2)
+        case "racines":
+            for i in 0..<5 { souffle(t + Double(i) * 0.05, 0.05, 0.05, "bandpass", 260 + alea() * 300, nil, 6, 0.15) }
+            ton("sine", 70, 48, t, 0.4, 0.09, 0.1, 0.1)
+        case "ronce":
+            souffle(t, 0.09, 0.09, "bandpass", 1300 * v(), 3800, 2, 0.15)
+            ton("triangle", 210 * v(), 90, t, 0.1, 0.09, 0.1)
+        case "spore":
+            souffle(t, 0.35, 0.05, "lowpass", 900 * v(), 260, 1, 0.3, 0.05)
+            ton("sine", 210, 130, t, 0.2, 0.05, 0.2)
+        case "note":
+            let g: [Double] = [523.25, 622.25, 783.99, 932.33]
+            let f = g[Swift.min(3, Int(alea() * 4))]
+            ton("triangle", f, nil, t, 0.32, 0.03, 0.55, 0.006); ton("sine", f * 2, nil, t, 0.2, 0.012, 0.55, 0.006)
+        case "danse":
+            souffle(t, 0.42, 0.03, "bandpass", 900, 2600, 1.4, 0.4, 0.14)
+            for i in 0..<3 { ton("sine", [987.77, 1174.66, 1479.98][i], nil, t + Double(i) * 0.06, 0.2, 0.014, 0.6) }
+        case "onde":
+            ton("sine", 330 * v(), 520, t, 0.5, 0.05, 0.7, 0.05, lfo: 6, profondeur: 12)
+            souffle(t, 0.4, 0.03, "bandpass", 700, 2200, 2, 0.5, 0.06)
+        case "bulles":
+            for i in 0..<5 { let f = 380 + alea() * 420; ton("sine", f, f * 1.7, t + Double(i) * 0.055, 0.05, 0.03, 0.3) }
+        case "eau":
+            souffle(t, 0.32, 0.07, "lowpass", 2400, 380, 0.9, 0.35, 0.01)
+            ton("sine", 260 * v(), 620, t + 0.03, 0.08, 0.035, 0.35)
+        case "vise":
+            ton("sine", 1320, 1760, t, 0.24, 0.02, 0.35, 0.06)
+        case "rayon":
+            ton("sawtooth", 210 * v(), 160, t, 0.5, 0.045, 0.35, 0.01, lfo: 34, profondeur: 24)
+            souffle(t, 0.5, 0.05, "highpass", 2600, nil, 0.8, 0.3, 0.01)
+        case "poing":
+            ton("sine", 82, 34, t, 0.36, 0.26, 0.15)
+            souffle(t, 0.2, 0.1, "lowpass", 900, 140, 0.8, 0.2)
+        // ---- boss des nouveaux mondes
+        case "dame":
+            cloche(110, t, 3.4, 0.11, 0.7, [(1, 1), (1.19, 0.6), (1.5, 0.35), (2.4, 0.15)])
+            for i in 0..<9 { souffle(t + Double(i) * 0.06, 0.05, 0.05, "bandpass", 300 + alea() * 900, nil, 6, 0.3) }
+        case "diva":
+            for (i, f) in [440.0, 554.37, 659.25, 880].enumerated() { ton("triangle", f, f * 1.01, t + Double(i) * 0.14, 0.6, 0.045, 0.85, 0.05, lfo: 5.6, profondeur: f * 0.012) }
+        case "luneBoss":
+            cloche(55, t, 5, 0.17, 0.8, [(0.5, 0.7), (1, 1), (1.33, 0.5), (1.5, 0.4), (2, 0.3)])
+            ton("sine", 1318.5, 1244.5, t + 0.2, 1.6, 0.03, 0.9, 0.3, lfo: 4, profondeur: 14)
+            souffle(t, 1.4, 0.06, "lowpass", 260, 2600, 1, 0.6, 0.5)
+        case "lameLune":
+            souffle(t, 0.22, 0.05, "bandpass", 1200 * v(), 4200, 1.6, 0.35, 0.03)
+            ton("sine", 1760 * v(), 1320, t, 0.2, 0.014, 0.5)
         case "victoire":
             let notes: [Double] = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5]
             for (i, f) in notes.enumerated() { cloche(f, t + Double(i) * 0.13, 1.8, 0.06, 0.55) }
