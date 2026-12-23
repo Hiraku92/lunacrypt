@@ -1,0 +1,24 @@
+#pragma code_page(65001)
+// Icône, manifeste et version de Lunacrypt.exe (lunacrypt.ico est fabriqué par le workflow windows.yml)
+1 ICON "lunacrypt.ico"
+1 24 "lunacrypt.manifest"
+1 VERSIONINFO
+FILEVERSION 0,20,0,COMPILATION
+PRODUCTVERSION 0,20,0,COMPILATION
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040C04B0"
+        BEGIN
+            VALUE "FileDescription", "Lunacrypt"
+            VALUE "ProductName", "Lunacrypt"
+            VALUE "OriginalFilename", "Lunacrypt.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x40C, 1200
+    END
+END
