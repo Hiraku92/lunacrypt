@@ -126,8 +126,13 @@ case "images":
     for l in ["debut3", "fin4", "fin5"] { G.partie = nil; lancerDialogue(l, "carte", {}); avancer(1.6); capture("62-dialogue-" + l) }
     LANG = "en"
     demo("preparation"); avancer(1); capture("70-en-preparation"); demo("armurerie"); avancer(1); capture("71-en-armurerie"); demo("serments"); avancer(1); capture("72-en-serments"); demo("accueil"); avancer(1.5); capture("73-en-accueil")
+    // pleine lune : le texte d'effet le plus long
+    phaseForcee = 0.5
+    demo("preparation"); avancer(1); capture("74-en-pleine-lune")
+    LANG = "fr"; demo("preparation"); avancer(1); capture("74-pleine-lune")
+    demo("accueil"); avancer(1.5); capture("74-pleine-lune-accueil"); phaseForcee = 0.42
+    demo("monde1"); avancer(1); G.voile = 1; G.scene = "pause"; avancer(0.6); capture("75-pause-porte")
     // écran d'iPhone SE : le plus petit
-    LANG = "fr"
     redimensionner(cw: 750, ch: 1334, st: 20, sb: 0, dpr: 2)
     for e in ["accueil", "carte", "preparation", "armurerie", "bestiaire", "serments", "talents", "monde4-boss", "colporteur", "pacte", "fin"] { demo(e); avancer(1.4); capture("80-petit-" + e) }
 case "bot":

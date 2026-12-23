@@ -184,4 +184,19 @@ final class PartieTests: XCTestCase {
             }
         }
     }
+
+    /// les 8 phases de la lune tiennent sur l'écran, dans les deux langues
+    func testPhasesDansLEcran() {
+        let avant = LANG
+        defer { LANG = avant }
+        for langue in ["fr", "en"] {
+            LANG = langue
+            for ph in PHASES {
+                let x = xTextePhase(ph), w = max(largeurTexte(L(ph.nom, ph.nomEn)), largeurTexte(L(ph.effet, ph.effetEn)))
+                XCTAssertGreaterThanOrEqual(x - 14 - 9, 0, "\(langue) \(ph.nom) : la lune sort à gauche")
+                XCTAssertLessThanOrEqual(x + Double(w), Double(LW - 4), "\(langue) \(ph.nom) : le texte sort à droite")
+                XCTAssertLessThanOrEqual(largeurTexte(L(ph.effet, ph.effetEn)), LW - 8, "accueil, \(langue) \(ph.nom)")
+            }
+        }
+    }
 }

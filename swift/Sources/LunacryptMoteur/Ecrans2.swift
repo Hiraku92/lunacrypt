@@ -332,6 +332,11 @@ private func rangee(_ cle0: String, _ liste: [(id: String, icone: String)], _ po
         G.ui.append(ZoneUi(x: x - 2, y: y, w: c + 4, h: c, fn: { fn(a.id) }, cle: cle))
     }
 }
+/// début du texte de la phase de lune : décalé à gauche si l'effet est long, pour ne jamais sortir de l'écran
+func xTextePhase(_ ph: Phase) -> Double {
+    let w = max(largeurTexte(L(ph.nom, ph.nomEn)), largeurTexte(L(ph.effet, ph.effetEn)))
+    return Math.min(Double(LW) / 2 - 44, Double(LW - 5 - w))
+}
 func dessinerPreparation() {
     let i = G.choixMonde, m = sauve.mondes![i], lw = Double(LW), mx = lw / 2
     ctx.drawImage(accueilCnv, 0, 0)
@@ -343,11 +348,11 @@ func dessinerPreparation() {
         texte(ctx, nomChap(i), mx, y + 11, "#f2eefc", largeurTexte(nomChap(i), 2) <= LW - 8 ? 2 : 1, "c")
     }, G.sceneT, "y", -1)
     y += 32
-    let ph = PHASES[indexLune(phaseLune())], yp = y
+    let ph = PHASES[indexLune(phaseLune())], yp = y, xp = xTextePhase(ph)
     avec(1, {
-        dessinerLune(ctx, mx - 58, yp + 9, 9, phaseLune(), "#f4eed2", "#d8cfa8", "#c9bf95", "#1b1730")
-        texte(ctx, L(ph.nom, ph.nomEn), mx - 44, yp + 1, "#ffd9a8", 1)
-        texte(ctx, L(ph.effet, ph.effetEn), mx - 44, yp + 11, "#b9b2d6", 1, "g", nil)
+        dessinerLune(ctx, xp - 14, yp + 9, 9, phaseLune(), "#f4eed2", "#d8cfa8", "#c9bf95", "#1b1730")
+        texte(ctx, L(ph.nom, ph.nomEn), xp, yp + 1, "#ffd9a8", 1)
+        texte(ctx, L(ph.effet, ph.effetEn), xp, yp + 11, "#b9b2d6", 1, "g", nil)
     })
     y += 28
     let ya = y, A = armeDe(sauve.arme)
