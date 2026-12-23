@@ -1,0 +1,62 @@
+name: Moteur (tests, captures, équilibrage)
+
+# Banc d'essai du moteur Swift sous Linux : rapide, gratuit, rien à installer sur le PC.
+on:
+  push:
+    paths: ['swift/**', '.github/workflows/moteur.yml']
+  workflow_dispatch:
+    inputs:
+      parties:
+        description: "Parties par monde pour l'équilibrage"
+        default: "0"
+
+concurrency:
+  group: moteur-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: swift/.build
+          key: moteur-${{ runner.os }}-${{ hashFiles('swift/Package.swift') }}-${{ github.sha }}
+          restore-keys: moteur-${{ runner.os }}-${{ hashFiles('swift/Package.swift') }}-
+
+      - name: Compiler
+        run: |
+          swift --version
+          cd swift
+          swift build -c release -Xswiftc -enable-testing 2>&1 | tee ../compil.log | grep -E "error|warning: var|Compiling|Build" | tail -60 || true
+          grep -q "Build complete" ../compil.log || { grep -E "error:" -A4 ../compil.log | head -200; exit 1; }
+
+      - name: Tests
+        run: |
+          cd swift
+          swift test -c release -Xswiftc -enable-testing 2>&1 | tail -60
+
+      - name: Captures
+        run: |
+          cd swift
+          OUTIL=$(swift build -c release --show-bin-path)/lunacrypt-outil
+          mkdir -p ../sortie
+          timeout 900 $OUTIL images ../sortie/captures | tail -60
+
+      - name: Équilibrage
+        run: |
+          cd swift
+          OUTIL=$(swift build -c release --show-bin-path)/lunacrypt-outil
+          $OUTIL aide
+          N=${{ inputs.parties || '0' }}
+          if [ "$N" != "0" ]; then timeout 1800 bash outils/equilibrage.sh "$OUTIL" "$N" ../sortie || true; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moteur-linux
+          path: sortie
+          compression-level: 9

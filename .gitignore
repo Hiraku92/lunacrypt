@@ -11,3 +11,7 @@ swift/captures/
 swift/sons/
 AppNatif/Info.plist
 swift/sim/
+musique/*.wav
+musique/*.mid
+musiques-essais/
+__pycache__/
