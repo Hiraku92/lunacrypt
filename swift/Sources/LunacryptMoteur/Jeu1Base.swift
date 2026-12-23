@@ -353,7 +353,7 @@ let NOMS_CHAMPIONS: [String: (String, String)] = [
 ]
 func nomChampion(_ t: String) -> String { let n = NOMS_CHAMPIONS[t] ?? NOMS_CHAMPIONS_PLUS[t] ?? ("CHAMPION", "CHAMPION"); return L(n.0, n.1) }
 /// vie et dégâts des ennemis selon le monde : la pente s'adoucit, ce sont les ennemis eux-mêmes qui deviennent plus retors
-let PV_MONDE: [Double] = [1, 1.2, 1.7, 1.95, 1.95, 2.35], DEG_MONDE: [Double] = [1, 1.0, 1.42, 1.44, 1.24, 1.6]
+let PV_MONDE: [Double] = [1, 1.2, 1.7, 1.95, 1.8, 2.35], DEG_MONDE: [Double] = [1, 1.0, 1.42, 1.44, 1.08, 1.6]
 /// réglages d'ensemble, comparés par les mesures du joueur automatique (outil : variables REGLAGE_…)
 struct Reglages { var pv = 1.3, deg = 1.7, degFin = 1.0, nb = 2.0, boss = 2.1 }
 var REGLAGES = Reglages()
