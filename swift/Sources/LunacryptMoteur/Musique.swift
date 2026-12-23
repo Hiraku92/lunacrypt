@@ -8,7 +8,9 @@ import Foundation
 
 public final class Musique {
     /// monde -> fichier (les mondes sans musique restent silencieux)
-    public var pistes: [Int: String] = [0: "monde1", 1: "monde2"]
+    public var pistes: [Int: String] = [0: "monde1", 1: "monde2", 2: "monde3", 3: "monde4", 4: "monde5", 5: "monde6"]
+    /// menus et combats de boss (si le fichier manque : silence dans les menus, musique du monde contre le boss)
+    public var pisteMenus = "accueil", pisteBoss = "boss"
     public var actif = true
     public var volume = 0.42
 
@@ -66,15 +68,19 @@ public final class Musique {
         if let i = demandes.firstIndex(of: nom) { demandes.remove(at: i) }
     }
 
-    /// le moteur a changé de fréquence d'échantillonnage : on rééchantillonne ce qui est déjà chargé
+    /// le moteur a changé de fréquence d'échantillonnage : ce qui était chargé sera redemandé à l'hôte
     func adapter(_ frequence: Double) {
-        verrouTampons.lock()
-        let liste = tampons
-        verrouTampons.unlock()
-        for (nom, t) in liste where t.frequence != frequence {
-            let n = TamponMusique.depuis(UnsafePointer(t.donnees), images: t.images, de: t.frequence, vers: frequence)
-            ranger(nom, n)
-        }
+        verrouTampons.lock(); defer { verrouTampons.unlock() }
+        for (nom, t) in tampons where t.frequence != frequence { tampons[nom] = nil }
+    }
+
+    /// une piste pèse 25 à 30 Mo : on ne garde que celles de l'endroit où l'on est.
+    /// Les autres restent tenues quelques secondes, le temps du fondu, pour être libérées ici et jamais dans le fil audio.
+    var aLiberer: [(t: TamponMusique, quand: Double)] = []
+    func faireLeMenage(_ garder: [String]) {
+        aLiberer.removeAll { $0.quand < G.t }
+        verrouTampons.lock(); defer { verrouTampons.unlock() }
+        for (nom, t) in tampons where !garder.contains(nom) { aLiberer.append((t, G.t + 4)); tampons[nom] = nil }
     }
 
     // ---- lecture
@@ -97,13 +103,17 @@ public final class Musique {
         var voulue: String? = nil
         if let p = G.partie, !p.tuto {
             switch sc {
-            case "jeu", "don", "pause", "sanctuaire", "reglages", "dialogue":
+            case "jeu", "don", "pause", "sanctuaire", "reglages", "dialogue", "boutique", "pacte":
                 voulue = pistes[Int(p.ch)]
+                // la musique du boss se charge pendant le monde, et joue de l'entrée du boss à sa chute
+                if p.salle + 1 >= p.total - 3 { charger(pisteBoss) }
+                if G.typeSalle == "boss" && !G.nettoyee && tampon(pisteBoss) != nil { voulue = pisteBoss }
             default:
                 break
             }
-        }
+        } else if G.partie == nil && !["jeu", "don", "pause", "fin"].contains(sc) { voulue = pisteMenus }
         if let v = voulue { charger(v) }
+        faireLeMenage([voulue, actuelle, G.partie.flatMap { pistes[Int($0.ch)] }, G.partie != nil ? pisteBoss : nil].compactMap { $0 })
         if voulue != actuelle {
             if let v = voulue, tampon(v) == nil { if aSource { arreter(0.8) }; return }
             arreter(actuelle != nil ? 1.2 : 0)
@@ -111,7 +121,7 @@ public final class Musique {
         }
         // plus bas en pause, au choix d'un don et dans les dialogues
         if aGain {
-            let k = sc == "jeu" ? 1.0 : 0.45
+            let k = sc == "jeu" ? 1.0 : (actuelle == pisteMenus ? 0.75 : 0.45)
             let niveau = volume * k
             if niveau != dernierNiveau {
                 dernierNiveau = niveau

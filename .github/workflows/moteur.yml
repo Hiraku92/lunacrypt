@@ -1,0 +1,55 @@
+name: Moteur (tests, captures)
+
+# Banc d'essai du moteur Swift sous Linux : rapide, gratuit, rien à installer sur le PC.
+on:
+  push:
+    paths: ['swift/**', '.github/workflows/moteur.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: moteur-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: swift/.build
+          key: moteur-${{ runner.os }}-${{ hashFiles('swift/Package.swift') }}-${{ github.sha }}
+          restore-keys: moteur-${{ runner.os }}-${{ hashFiles('swift/Package.swift') }}-
+
+      - name: Compiler
+        run: |
+          swift --version
+          cd swift
+          swift build -c release -Xswiftc -enable-testing 2>&1 | tee ../compil.log | grep -E "error|warning: var|Compiling|Build" | tail -60 || true
+          grep -q "Build complete" ../compil.log || { grep -E "error:" -A4 ../compil.log | head -200; exit 1; }
+
+      # tests et captures en même temps : ils ne dépendent pas l'un de l'autre
+      - name: Tests et captures
+        run: |
+          set +e
+          cd swift
+          swift build -c release --build-tests -Xswiftc -enable-testing 2>&1 | grep -E "error:|Build" -A3 | tail -4
+          OUTIL=$(swift build -c release --show-bin-path)/lunacrypt-outil
+          mkdir -p ../sortie
+          timeout 900 $OUTIL images ../sortie/captures > ../images.log 2>&1 & IMAGES=$!
+          swift test -c release --skip-build --parallel -Xswiftc -enable-testing > ../tests.log 2>&1; T=$?
+          wait $IMAGES; I=$?
+          echo "== captures (code $I)"; tail -5 ../images.log
+          echo "== tests (code $T)"; grep -vE "^\[[0-9]+/[0-9]+\] (Testing|Compiling)" ../tests.log | tail -60
+          echo "== temps par image"; timeout 200 $OUTIL vitesse | tee ../sortie/vitesse.txt | head -12
+          cp ../tests.log ../images.log ../sortie/
+          [ $T -eq 0 ] && [ $I -eq 0 ]
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moteur-linux
+          path: sortie
+          compression-level: 9

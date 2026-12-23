@@ -1,0 +1,20 @@
+LUNACRYPT pour Windows (bêta)
+
+Double-clique sur Lunacrypt.exe. Rien à installer : garde seulement tout le dossier ensemble.
+Si Windows affiche « Windows a protégé votre ordinateur » : Informations complémentaires, puis Exécuter quand même
+(le jeu n'est pas signé).
+
+COMMANDES
+  Souris      clique et glisse pour marcher ; clique sur les boutons
+  Clavier     Z Q S D ou les flèches pour marcher ; Échap : pause ou retour
+              Espace ou E : pouvoir de lune, une fois gagné ; 1 2 3 : choisir un don
+              Dans les menus, Entrée ou Espace : valider
+  Manette     stick ou croix pour marcher ; A, X ou gâchette droite : pouvoir de lune
+              Dans les menus, A : valider ; B ou Start : pause ou retour
+  Dans les menus, les flèches ou le stick déplacent un cadre doré de bouton en bouton.
+  F11 ou Alt+Entrée : plein écran ; Alt+F4 : quitter
+
+Le héros attaque tout seul quand il s'arrête. Le jeu se met en pause quand tu changes de fenêtre.
+
+Ta progression est dans %APPDATA%\Lunacrypt\sauvegarde.json
+Pour démarrer directement en plein écran, ajoute --plein-ecran à la cible d'un raccourci.

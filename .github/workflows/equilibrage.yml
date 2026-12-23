@@ -1,0 +1,58 @@
+name: Équilibrage (joueur automatique)
+
+# Huit machines jouent des parties entières en parallèle, puis un bilan est calculé.
+# Pour relancer : changer le nombre dans swift/outils/parties.txt (parties par monde et par arme).
+on:
+  push:
+    paths: ['swift/outils/parties.txt']
+  workflow_dispatch:
+
+concurrency:
+  group: equilibrage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jouer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: swift/.build
+          key: moteur-${{ runner.os }}-${{ hashFiles('swift/Package.swift') }}-${{ github.sha }}
+          restore-keys: moteur-${{ runner.os }}-${{ hashFiles('swift/Package.swift') }}-
+      - name: Compiler
+        run: cd swift && swift build -c release -Xswiftc -enable-testing 2>&1 | tail -3
+      - name: Jouer
+        run: |
+          cd swift
+          bash outils/equilibrage.sh "$(swift build -c release --show-bin-path)/lunacrypt-outil" outils/parties.txt ../sortie ${{ matrix.part }} 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parties-${{ matrix.part }}
+          path: sortie/parties
+  bilan:
+    needs: jouer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: parties-*
+          path: parties
+          merge-multiple: true
+      - name: Bilan
+        run: |
+          mkdir -p sortie
+          cat parties/bot-*.txt > sortie/bot.jsonl
+          for f in parties/campagne-*.txt; do v=${f#parties/campagne-}; sed "s/^/${v%%-campagne*} /" "$f"; done > sortie/campagnes.txt
+          python3 swift/outils/bilan.py sortie | tee sortie/bilan.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bilan
+          path: sortie

@@ -36,7 +36,7 @@ let CHAPITRES: [Chapitre] = [
         mur: Teintes(base: "#1f1b33", joint: "#110e20", clair: "#2e2848", sombre: "#18152a"),
         bloc: TeintesBloc(dessus: "#4a4670", clair: "#6b6798", face: "#2e2a4a", joint: "#3a3660"),
         cadre: "#4a4670", plafond: "#0a0812", grille: "#3b3a52", fond: "#07060d",
-        ennemis: ["squelette", "chauve"], vagues: [(1, ["squelette", "chauve"]), (7, ["archer"])], champions: ["squelette", "chauve", "archer", "squelette"], boss: "nyctale", nomBoss: "LA NYCTALE", nomBossEn: "THE NYCTALE",
+        ennemis: ["squelette", "chauve"], vagues: [(1, ["squelette", "chauve"]), (7, ["archer"]), (15, ["loup"]), (26, ["feufollet"])], champions: ["squelette", "chauve", "loup", "archer"], boss: "nyctale", nomBoss: "LA NYCTALE", nomBossEn: "THE NYCTALE",
         accent: "#7fb4ff"
     ),
     Chapitre(
@@ -45,7 +45,7 @@ let CHAPITRES: [Chapitre] = [
         mur: Teintes(base: "#2a1a1f", joint: "#160c10", clair: "#3d262d", sombre: "#20131a"),
         bloc: TeintesBloc(dessus: "#5a341f", clair: "#7a4a2c", face: "#2a170e", joint: "#3a2014"),
         cadre: "#5a3a40", plafond: "#0c0608", grille: "#4a2a30", fond: "#0a0406",
-        ennemis: ["fantome", "chevalier", "chauve"], vagues: [(1, ["fantome", "chauve"]), (7, ["chevalier"]), (16, ["gargouille"]), (28, ["archer"])], champions: ["chevalier", "fantome", "gargouille", "chevalier"], boss: "comte", nomBoss: "LE COMTE UTAREFSON", nomBossEn: "COUNT UTAREFSON",
+        ennemis: ["fantome", "chevalier", "chauve"], vagues: [(1, ["fantome", "chauve"]), (7, ["chevalier"]), (16, ["gargouille"]), (24, ["acolyte"]), (34, ["archer"])], champions: ["chevalier", "fantome", "gargouille", "acolyte"], boss: "comte", nomBoss: "LE COMTE UTAREFSON", nomBossEn: "COUNT UTAREFSON",
         accent: "#e3b44c"
     ),
     Chapitre(
@@ -54,10 +54,10 @@ let CHAPITRES: [Chapitre] = [
         mur: Teintes(base: "#3b3628", joint: "#211e15", clair: "#4d4734", sombre: "#2d291e"),
         bloc: TeintesBloc(dessus: "#5a5440", clair: "#7a7258", face: "#2d291e", joint: "#46402f"),
         cadre: "#4d4734", plafond: "#070806", grille: "#040403", fond: "#040403",
-        ennemis: ["squelette", "fantome", "chauve"], vagues: [(1, ["squelette", "crane"]), (8, ["fantome"]), (16, ["archer"]), (26, ["chauve", "gargouille"])], champions: ["crane", "squelette", "archer", "fantome"], boss: "roi", nomBoss: "LE ROI DES OSSEMENTS", nomBossEn: "THE BONE KING",
+        ennemis: ["squelette", "fantome", "chauve"], vagues: [(1, ["squelette", "crane"]), (8, ["fantome"]), (14, ["araignee"]), (22, ["archer"]), (32, ["chauve", "gargouille"])], champions: ["crane", "araignee", "archer", "fantome"], boss: "roi", nomBoss: "LE ROI DES OSSEMENTS", nomBossEn: "THE BONE KING",
         accent: "#7fffb0"
     ),
-]
+] + CHAPITRES_PLUS
 
 // Plans des salles : obstacles en tuiles [x, y, largeur, hauteur, type] ; '#' bloc, 'o' fosse.
 let PLANS: [[(Int, Int, Int, Int, Character)]] = [
@@ -232,7 +232,9 @@ func construireDecor(_ cnv: Toile, _ chap: Int, _ grille: [[Character]], _ grain
     x.globalAlpha = 1
     var lumieres: [Lumiere] = []
     let mx = OX + ARWd / 2
-    if chap == 0 {
+    if chap >= 3 {
+        lumieres = murMonde2(x, chap, OX, hautMur, LW, rnd)
+    } else if chap == 0 {
         fenetre(x, OX + 24, hautMur + 3, 15, 23, C.cadre, "#0d1030", true, rnd)
         fenetre(x, OX + ARWd - 24, hautMur + 3, 15, 23, C.cadre, "#0d1030", false, rnd)
         lumieres.append(contentsOf: [Lumiere(x: 46, y: -12, r: 22, type: "bougie"), Lumiere(x: ARWd - 46, y: -12, r: 22, type: "bougie")])
@@ -259,7 +261,9 @@ func construireDecor(_ cnv: Toile, _ chap: Int, _ grille: [[Character]], _ grain
     // porte
     arche(x, mx, OY - 24, 22, 24) { _, _, d in d(9) ? C.fond : (d(11) ? C.cadre : nil) }
     // sol
-    if chap == 1 {
+    if chap >= 3 {
+        solMonde2(x, chap, grille, OX, OY, rnd)
+    } else if chap == 1 {
         dalles(x, OX, OY, OX + ARWd, OY + ARHd, C.sol, rnd, 10, 10, false, C.damier, 1)
         x.fillStyle = "#8e1b2a"; x.fillRect(mx - 13, OY, 26, ARHd)
         x.fillStyle = "#d9a441"; x.fillRect(mx - 13, OY, 1, ARHd); x.fillRect(mx + 12, OY, 1, ARHd)
@@ -284,6 +288,7 @@ func construireDecor(_ cnv: Toile, _ chap: Int, _ grille: [[Character]], _ grain
     x.globalAlpha = 0.22; x.fillRect(OX, OY, 3, ARHd); x.fillRect(OX + ARWd - 3, OY, 3, ARHd)
     x.globalAlpha = 1
     x.fillStyle = C.cadre; x.fillRect(OX - 1, OY + ARHd, ARWd + 2, 1)
+    dessinerTuiles(x, grille, OX, OY, rnd)
     // fosses
     for ty in 0..<AH {
         for tx in 0..<AW {
@@ -313,6 +318,7 @@ func construireDecor(_ cnv: Toile, _ chap: Int, _ grille: [[Character]], _ grain
             x.fillStyle = C.bloc.joint
             if caseGrille(grille, ty, tx + 1) != "#" { x.fillRect(px + TUILEd - 1, py - 4, 1, TUILEd + 4) }
             if chap == 1 { x.fillStyle = C.bloc.joint; x.fillRect(px, py - 1, TUILEd, 1) }
+            if chap >= 3 { ornerBloc(x, chap, px, py, tx, ty, rnd) }
             if chap == 2 && (tx + ty) % 2 == 0 { x.drawImage(sp("crane").n, px + 3, py - 3) }
         }
     }
@@ -358,9 +364,7 @@ func construireAccueil(_ cnv: Toile, _ LW: Double, _ LH: Double, _ aube: Bool = 
     } else {
         let lx = LW * 0.68, ly = LH * 0.2
         disquePix(x, lx, ly, 30, "#ff5a4a", 0.06); disquePix(x, lx, ly, 24, "#ff5a4a", 0.1)
-        disquePix(x, lx, ly, 18, "#d8473f"); disquePix(x, lx - 2, ly - 2, 15.5, "#e8584a")
-        let taches: [(Double, Double, Double)] = [(-6, -6, 3), (6, 6, 2.5), (3, -8, 1.6), (-8, 6, 1.8)]
-        for (dx, dy, r) in taches { disquePix(x, lx + dx, ly + dy, r, "#b83a36") }
+        dessinerLune(x, lx, ly, 18, phaseLune(), "#e8584a", "#d8473f", "#b83a36", "#2a0f24")
     }
     let sil = aube ? "#1c1226" : "#0a0712", sol = Math.floor(LH * 0.6)
     x.fillStyle = sil

@@ -1,9 +1,7 @@
 name: Compiler l'app
 
+# Ancienne version web : plus compilée automatiquement, la version Swift l'a remplacée (natif.yml).
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['swift/**', 'AppNatif/**', 'project-natif.yml', '.github/workflows/natif.yml']
   workflow_dispatch:
 
 permissions:

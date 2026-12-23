@@ -157,14 +157,15 @@ final class JeuViewController: UIViewController, Hote, GKGameCenterControllerDel
                       let f = try? AVAudioFile(forReading: url),
                       let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)),
                       (try? f.read(into: buf)) != nil, let canaux = buf.floatChannelData else {
-                    DispatchQueue.main.async { MUSIQUE.absente(nom) }
+                    DispatchQueue.main.async { self.enChargement.remove(nom); MUSIQUE.absente(nom) }
                     return
                 }
                 let n = Int(buf.frameLength), nc = Int(buf.format.channelCount)
                 var ech = [Float](repeating: 0, count: n * 2)
                 for i in 0..<n { ech[i * 2] = canaux[0][i]; ech[i * 2 + 1] = canaux[nc > 1 ? 1 : 0][i] }
                 let fq = buf.format.sampleRate
-                DispatchQueue.main.async { chargerMusique(nom, echantillons: ech, frequence: fq) }
+                chargerMusique(nom, echantillons: ech, frequence: fq)      // conversion ici, hors du fil d'affichage
+                DispatchQueue.main.async { self.enChargement.remove(nom) }
             }
         }
     }

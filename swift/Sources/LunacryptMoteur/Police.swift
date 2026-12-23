@@ -42,6 +42,8 @@ let GLYPHES: [Character: [String]] = [
     ",": ["..", "..", "..", "..", "..", ".#", "#."],
     ":": [".", ".", "#", ".", ".", "#", "."],
     "!": ["#", "#", "#", "#", "#", ".", "#"],
+    "<": ["...#", "..##", ".###", "####", ".###", "..##", "...#"],
+    ">": ["#...", "##..", "###.", "####", "###.", "##..", "#..."],
     "?": [".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."],
     "-": ["...", "...", "...", "###", "...", "...", "..."],
     "+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
@@ -52,6 +54,10 @@ let GLYPHES: [Character: [String]] = [
     "(": [".#", "#.", "#.", "#.", "#.", "#.", ".#"],
     ")": ["#.", ".#", ".#", ".#", ".#", ".#", "#."],
     "x": [".....", ".....", "#...#", ".#.#.", "..#..", ".#.#.", "#...#"],
+    "=": ["...", "...", "###", "...", "###", "...", "..."],
+    ";": ["..", "..", ".#", "..", "..", ".#", "#."],
+    "Œ": [".######", "#..#...", "#..#...", "#..###.", "#..#...", "#..#...", ".######"],
+    "Æ": [".######", "#..#...", "#..#...", "######.", "#..#...", "#..#...", "#..####"],
 ]
 let ACCENTS: [Character: (Character, [String]?)] = [
     "É": ("E", ["...#.", "..#.."]), "È": ("E", [".#...", "..#.."]), "Ê": ("E", ["..#..", ".#.#."]), "Ë": ("E", [".#.#."]),
@@ -164,9 +170,22 @@ func mini(_ ctx: Toile, _ str: Any, _ x: Double, _ y: Double, _ couleur: String 
     ctx.drawImage(c, Math.round(dx), Math.round(y - 1))
 }
 
-/// Coupe un texte en lignes qui tiennent dans une largeur donnée.
+/// Coupe un texte en lignes qui tiennent dans une largeur donnée (résultats gardés : les écrans le demandent à chaque image).
+private var _cacheLignes: [Int: [String: [String]]] = [:]
 func couper(_ str: String, _ largeur: Int, _ sc: Int = 1) -> [String] {
-    let mots = str.components(separatedBy: " ")
+    let cle = largeur * 8 + sc
+    if let l = _cacheLignes[cle]?[str] { return l }
+    let l = calculerLignes(str, largeur, sc)
+    if _cacheLignes[cle, default: [:]].count > 300 { _cacheLignes[cle] = [:] }
+    _cacheLignes[cle, default: [:]][str] = l
+    return l
+}
+private func calculerLignes(_ str: String, _ largeur: Int, _ sc: Int) -> [String] {
+    // la ponctuation double et les unités restent collées au mot d'avant (jamais « : » ou « % » en début de ligne)
+    var mots: [String] = []
+    for m in str.components(separatedBy: " ") {
+        if let d = mots.last, [":", "!", "?", ";", "%", "»", "S"].contains(m) || m == "%." || m == "%," { mots[mots.count - 1] = d + " " + m } else { mots.append(m) }
+    }
     var lignes: [String] = []
     var l = ""
     for m in mots {

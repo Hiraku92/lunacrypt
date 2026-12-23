@@ -95,28 +95,27 @@ public final class Toile {
         return (0, 0, width, height)
     }
 
-    /// mélange « source-over » d'une couleur d'opacité a (0…1) dans le pixel i
-    @inline(__always) private func melanger(_ i: Int, _ r: Float, _ g: Float, _ b: Float, _ a: Float) {
-        if a <= 0 { return }
+    /// mélange « source-over » d'une couleur (0…255) d'opacité a (0…1) dans le pixel i
+    @inline(__always) private static func melanger(_ p: UnsafeMutableBufferPointer<UInt8>, _ i: Int, _ r: Float, _ g: Float, _ b: Float, _ a: Float) {
+        if !(a > 0) { return }
         if a >= 1 {
-            pixels[i] = UInt8(r * 255 + 0.5); pixels[i + 1] = UInt8(g * 255 + 0.5); pixels[i + 2] = UInt8(b * 255 + 0.5); pixels[i + 3] = 255
+            p[i] = UInt8(r + 0.5); p[i + 1] = UInt8(g + 0.5); p[i + 2] = UInt8(b + 0.5); p[i + 3] = 255
             return
         }
-        let da = Float(pixels[i + 3]) / 255
-        let oa = a + da * (1 - a)
-        if oa <= 0 { return }
-        let k = da * (1 - a)
-        let nr = (r * a + Float(pixels[i]) / 255 * k) / oa
-        let ng = (g * a + Float(pixels[i + 1]) / 255 * k) / oa
-        let nb = (b * a + Float(pixels[i + 2]) / 255 * k) / oa
-        pixels[i] = UInt8(min(255, nr * 255 + 0.5)); pixels[i + 1] = UInt8(min(255, ng * 255 + 0.5))
-        pixels[i + 2] = UInt8(min(255, nb * 255 + 0.5)); pixels[i + 3] = UInt8(min(255, oa * 255 + 0.5))
+        let q = 1 - a
+        if p[i + 3] == 255 {      // fond opaque : presque toujours le cas à l'écran
+            p[i] = UInt8(r * a + Float(p[i]) * q + 0.5); p[i + 1] = UInt8(g * a + Float(p[i + 1]) * q + 0.5); p[i + 2] = UInt8(b * a + Float(p[i + 2]) * q + 0.5)
+            return
+        }
+        let k = Float(p[i + 3]) / 255 * q, oa = a + k
+        p[i] = UInt8(min(255, (r * a + Float(p[i]) * k) / oa + 0.5)); p[i + 1] = UInt8(min(255, (g * a + Float(p[i + 1]) * k) / oa + 0.5))
+        p[i + 2] = UInt8(min(255, (b * a + Float(p[i + 2]) * k) / oa + 0.5)); p[i + 3] = UInt8(min(255, oa * 255 + 0.5))
     }
 
     public func fillRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) {
         if w == 0 || h == 0 || globalAlpha <= 0 { return }
-        let c = couleur, ga = Float(globalAlpha) * c.a
-        let L = limites
+        let ga = Float(globalAlpha) * couleur.a, r = couleur.r * 255, g = couleur.g * 255, b = couleur.b * 255
+        let L = limites, W = width
         if transfo.simple {
             // rectangle aligné : couverture exacte des pixels partiellement recouverts (comme le navigateur)
             var (ax, ay) = transfo.appliquer(x, y), (bx, by) = transfo.appliquer(x + w, y + h)
@@ -125,18 +124,28 @@ public final class Toile {
             let px0 = max(L.x0, Int(floor(ax))), px1 = min(L.x1, Int(ceil(bx)))
             let py0 = max(L.y0, Int(floor(ay))), py1 = min(L.y1, Int(ceil(by)))
             if px0 >= px1 || py0 >= py1 { return }
-            for py in py0..<py1 {
-                let cy = Float(min(Double(py + 1), by) - max(Double(py), ay))
-                if cy <= 0 { continue }
-                var i = (py * width + px0) * 4
-                for px in px0..<px1 {
-                    let cx = Float(min(Double(px + 1), bx) - max(Double(px), ax))
-                    if cx > 0 {
-                        var cov = cx * cy
-                        if cov > 0.999 { cov = 1 }
-                        melanger(i, c.r, c.g, c.b, ga * cov)
+            let entier = ax == ax.rounded() && ay == ay.rounded() && bx == bx.rounded() && by == by.rounded()
+            pixels.withUnsafeMutableBufferPointer { p in
+                if entier {
+                    for py in py0..<py1 {
+                        var i = (py * W + px0) * 4
+                        for _ in px0..<px1 { Toile.melanger(p, i, r, g, b, ga); i += 4 }
                     }
-                    i += 4
+                    return
+                }
+                for py in py0..<py1 {
+                    let cy = Float(min(Double(py + 1), by) - max(Double(py), ay))
+                    if cy <= 0 { continue }
+                    var i = (py * W + px0) * 4
+                    for px in px0..<px1 {
+                        let cx = Float(min(Double(px + 1), bx) - max(Double(px), ax))
+                        if cx > 0 {
+                            var cov = cx * cy
+                            if cov > 0.999 { cov = 1 }
+                            Toile.melanger(p, i, r, g, b, ga * cov)
+                        }
+                        i += 4
+                    }
                 }
             }
         } else {
@@ -147,10 +156,12 @@ public final class Toile {
             let py0 = max(L.y0, Int(floor(coins.map { $0.1 }.min()!))), py1 = min(L.y1, Int(ceil(coins.map { $0.1 }.max()!)))
             if px0 >= px1 || py0 >= py1 { return }
             let (xa, xb) = (min(x, x + w), max(x, x + w)), (ya, yb) = (min(y, y + h), max(y, y + h))
-            for py in py0..<py1 {
-                for px in px0..<px1 {
-                    let (sx, sy) = inv.appliquer(Double(px) + 0.5, Double(py) + 0.5)
-                    if sx >= xa && sx < xb && sy >= ya && sy < yb { melanger((py * width + px) * 4, c.r, c.g, c.b, ga) }
+            pixels.withUnsafeMutableBufferPointer { p in
+                for py in py0..<py1 {
+                    for px in px0..<px1 {
+                        let (sx, sy) = inv.appliquer(Double(px) + 0.5, Double(py) + 0.5)
+                        if sx >= xa && sx < xb && sy >= ya && sy < yb { Toile.melanger(p, (py * W + px) * 4, r, g, b, ga) }
+                    }
                 }
             }
         }
@@ -162,23 +173,48 @@ public final class Toile {
         if w <= 0 || h <= 0 || globalAlpha <= 0 { return }
         let ga = Float(globalAlpha), L = limites
         let m = transfo.fois(Affine(a: w / Double(s.width), d: h / Double(s.height), e: dx, f: dy))   // source -> écran
+        if m.simple && m.a == 1 && m.d == 1 { copier(s, m.e, m.f, ga, L); return }
         let inv = m.inverse()
         let coins = [m.appliquer(0, 0), m.appliquer(Double(s.width), 0), m.appliquer(0, Double(s.height)), m.appliquer(Double(s.width), Double(s.height))]
         let px0 = max(L.x0, Int(floor(coins.map { $0.0 }.min()! + 1e-9))), px1 = min(L.x1, Int(ceil(coins.map { $0.0 }.max()! - 1e-9)))
         let py0 = max(L.y0, Int(floor(coins.map { $0.1 }.min()! + 1e-9))), py1 = min(L.y1, Int(ceil(coins.map { $0.1 }.max()! - 1e-9)))
         if px0 >= px1 || py0 >= py1 { return }
-        let sw = s.width, sh = s.height
+        let sw = s.width, sh = s.height, W = width
         s.pixels.withUnsafeBufferPointer { src in
-            for py in py0..<py1 {
-                for px in px0..<px1 {
-                    let (fx, fy) = inv.appliquer(Double(px) + 0.5, Double(py) + 0.5)
-                    if fx < 0 || fy < 0 { continue }
-                    let ix = Int(fx), iy = Int(fy)
-                    if ix >= sw || iy >= sh { continue }
-                    let j = (iy * sw + ix) * 4
-                    let sa = src[j + 3]
-                    if sa == 0 { continue }
-                    melanger((py * width + px) * 4, Float(src[j]) / 255, Float(src[j + 1]) / 255, Float(src[j + 2]) / 255, Float(sa) / 255 * ga)
+            pixels.withUnsafeMutableBufferPointer { p in
+                for py in py0..<py1 {
+                    for px in px0..<px1 {
+                        let (fx, fy) = inv.appliquer(Double(px) + 0.5, Double(py) + 0.5)
+                        if fx < 0 || fy < 0 { continue }
+                        let ix = Int(fx), iy = Int(fy)
+                        if ix >= sw || iy >= sh { continue }
+                        let j = (iy * sw + ix) * 4
+                        let sa = src[j + 3]
+                        if sa == 0 { continue }
+                        Toile.melanger(p, (py * W + px) * 4, Float(src[j]), Float(src[j + 1]), Float(src[j + 2]), Float(sa) / 255 * ga)
+                    }
+                }
+            }
+        }
+    }
+    /// image à sa taille, sans rotation ni miroir (le cas courant) : copie ligne par ligne
+    private func copier(_ s: Toile, _ e: Double, _ f: Double, _ ga: Float, _ L: (x0: Int, y0: Int, x1: Int, y1: Int)) {
+        let ox = Int(floor(0.5 - e)), oy = Int(floor(0.5 - f)), W = width, sw = s.width
+        let px0 = max(L.x0, -ox), px1 = min(L.x1, sw - ox), py0 = max(L.y0, -oy), py1 = min(L.y1, s.height - oy)
+        if px0 >= px1 || py0 >= py1 { return }
+        s.pixels.withUnsafeBufferPointer { src in
+            pixels.withUnsafeMutableBufferPointer { p in
+                for py in py0..<py1 {
+                    var j = ((py + oy) * sw + px0 + ox) * 4, i = (py * W + px0) * 4
+                    for _ in px0..<px1 {
+                        let sa = src[j + 3]
+                        if sa == 255 && ga >= 1 {
+                            p[i] = src[j]; p[i + 1] = src[j + 1]; p[i + 2] = src[j + 2]; p[i + 3] = 255
+                        } else if sa != 0 {
+                            Toile.melanger(p, i, Float(src[j]), Float(src[j + 1]), Float(src[j + 2]), Float(sa) / 255 * ga)
+                        }
+                        i += 4; j += 4
+                    }
                 }
             }
         }
@@ -199,7 +235,7 @@ public final class Toile {
     }
 
     /// efface tout (pixels transparents)
-    public func effacer() { for i in 0..<pixels.count { pixels[i] = 0 } }
+    public func effacer() { pixels.withUnsafeMutableBufferPointer { p in p.update(repeating: 0) } }
 
     /// couleur d'un pixel (tests)
     public func pixel(_ x: Int, _ y: Int) -> (UInt8, UInt8, UInt8, UInt8) {

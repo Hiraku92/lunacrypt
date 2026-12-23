@@ -1,0 +1,5 @@
+# parties par monde pour chaque réglage ; campagnes par réglage marqué +
+16
+# nom PV DEG DEGFIN NB BOSS réflexe attention (le premier est le réglage du jeu)
+jeu-moyen 1.3 1.7 1 2 2.1 18 0.55 +
+jeu-bon 1.3 1.7 1 2 2.1 9 0.88 +

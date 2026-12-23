@@ -11,3 +11,10 @@ swift/captures/
 swift/sons/
 AppNatif/Info.plist
 swift/sim/
+musique/*.wav
+musique/*.mid
+musiques-essais/
+__pycache__/
+swift/.build-tests/
+swift/outils/pc/lunacrypt.ico
+swift/outils/pc/lunacrypt.res

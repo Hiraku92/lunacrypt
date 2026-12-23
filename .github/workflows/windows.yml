@@ -1,0 +1,194 @@
+name: Version Windows
+
+# Lunacrypt.exe : musiques converties, compilation et tests sous Windows, puis essai du dossier autonome sur une machine
+# neuve, sans Swift, avec captures de la fenêtre. Sur main, le zip est publié dans la version « windows ».
+on:
+  push:
+    paths: ['swift/**', 'jeu/musique/**', 'AppNatif/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION_SWIFT: 6.4.4
+
+jobs:
+  musique:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: musique-pc
+          key: musique-pc-2-${{ hashFiles('jeu/musique/*.mp4', 'swift/outils/pc/musique.sh') }}
+      - name: Convertir les musiques
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+          bash swift/outils/pc/musique.sh jeu/musique musique-pc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musique-pc
+          path: musique-pc
+          retention-days: 3
+
+  compiler:
+    needs: musique
+    runs-on: windows-2025
+    timeout-minutes: 60
+    outputs:
+      pret: ${{ steps.paquet.outcome }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        id: swift
+        with:
+          path: ~\AppData\Local\Programs\Swift
+          key: swift-windows-${{ env.VERSION_SWIFT }}-1
+
+      - name: Installer Swift
+        if: steps.swift.outputs.cache-hit != 'true'
+        run: |
+          $v = $env:VERSION_SWIFT
+          curl.exe -sSfL --retry 3 -o "$env:RUNNER_TEMP\swift.exe" "https://download.swift.org/swift-$v-release/windows10/swift-$v-RELEASE/swift-$v-RELEASE-windows10.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          $s = Get-AuthenticodeSignature "$env:RUNNER_TEMP\swift.exe"
+          Write-Host "Signature : $($s.Status) $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { exit 1 }
+          # seulement ce qui sert ici : compilateur sans vérifications internes, kit Windows 64 bits. Garder l'option IDE :
+          # sans elle, Swift 6.4 oublie des DLL dont « swift build » a besoin (erreur 14001, swiftlang/swift#92379)
+          $options = '/quiet', '/norestart', '/log', "$env:RUNNER_TEMP\swift.log", 'OptionsInstallAssertsToolchain=0', 'OptionsInstallNoAssertsToolchain=1',
+            'OptionsDefaultToolchain=NoAsserts', 'OptionsInstallDBG=0', 'OptionsInstallPy=0', 'OptionsInstallAndroidPlatform=0',
+            'OptionsInstallWindowsSDKARM64=0', 'OptionsInstallWindowsSDKX86=0'
+          $p = Start-Process "$env:RUNNER_TEMP\swift.exe" -ArgumentList $options -Wait -PassThru
+          if ($p.ExitCode -notin 0, 3010) { Get-Content "$env:RUNNER_TEMP\swift.log" -Tail 60; exit 1 }
+          Remove-Item "$env:RUNNER_TEMP\swift.exe"
+
+      - name: Préparer l'environnement
+        run: |
+          $s = "$env:LOCALAPPDATA\Programs\Swift"
+          $outils = (Get-Item "$s\Toolchains\*\usr\bin")[0].FullName
+          $moteur = (Get-Item "$s\Runtimes\*\usr\bin")[0].FullName
+          $sdk = (Get-Item "$s\Platforms\*\Windows.platform\Developer\SDKs\Windows.sdk")[0].FullName
+          "$moteur`n$outils" | Out-File $env:GITHUB_PATH -Append
+          "SDKROOT=$sdk\`nMOTEUR_SWIFT=$moteur" | Out-File $env:GITHUB_ENV -Append
+          $env:PATH = "$outils;$moteur;$env:PATH"; $env:SDKROOT = "$sdk\"
+          swift --version
+
+      - name: Icône, manifeste et version
+        working-directory: swift/outils/pc
+        run: |
+          magick "$env:GITHUB_WORKSPACE\AppNatif\Assets.xcassets\AppIcon.appiconset\icone-1024.png" -define icon:auto-resize=256,128,64,48,32,24,16 lunacrypt.ico
+          $rc = (Get-Item 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\rc.exe' | Sort-Object FullName)[-1].FullName
+          & $rc /nologo /d COMPILATION=$env:GITHUB_RUN_NUMBER /fo lunacrypt.res lunacrypt.rc
+          if ($LASTEXITCODE) { exit 1 }
+
+      # bibliothèques de Swift et de Foundation liées dans l'exe : il ne reste à livrer que les DLL de Visual C++
+      - name: Compiler Lunacrypt.exe
+        working-directory: swift
+        run: |
+          swift build -c release --product lunacrypt-pc --static-swift-stdlib -Xlinker "$PWD\outils\pc\lunacrypt.res"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: musique-pc
+          path: paquet/Lunacrypt/musique
+
+      - name: Assembler le dossier autonome
+        run: |
+          Copy-Item "swift\.build\release\lunacrypt-pc.exe" paquet\Lunacrypt\Lunacrypt.exe
+          $vc = (Get-Item 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT' | Sort-Object FullName)[-1].FullName
+          python swift\outils\pc\assembler.py paquet\Lunacrypt\Lunacrypt.exe $env:MOTEUR_SWIFT $vc
+          if ($LASTEXITCODE) { exit 1 }
+          # texte lisible dans le Bloc-notes : fins de ligne Windows et marque UTF-8
+          (Get-Content swift\outils\pc\LISEZMOI.txt) | Set-Content paquet\Lunacrypt\LISEZMOI.txt -Encoding utf8BOM
+          7z a -bso0 essai.zip .\paquet\Lunacrypt
+          Get-ChildItem paquet\Lunacrypt -Recurse -File | Format-Table Length, Name
+          Write-Host "Dossier : $([math]::Round((Get-ChildItem paquet -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)) Mo ; zip : $([math]::Round((Get-Item essai.zip).Length / 1MB, 1)) Mo"
+
+      - uses: actions/upload-artifact@v4
+        id: paquet
+        with:
+          name: Lunacrypt-windows
+          path: paquet
+
+      - name: Tests du moteur
+        working-directory: swift
+        run: |
+          swift test -c release -Xswiftc -enable-testing --scratch-path .build-tests
+          if ($LASTEXITCODE) { exit 1 }
+
+  essai:
+    needs: compiler
+    # même si un test du moteur échoue : le zip et les captures restent utiles (rien n'est publié dans ce cas)
+    if: ${{ !cancelled() && needs.compiler.outputs.pret == 'success' }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lunacrypt-windows
+
+      - name: Jouer la démonstration sur une machine sans Swift
+        run: |
+          if (Get-Command swift -ErrorAction SilentlyContinue) { Write-Host 'Swift est installé ici : essai sans valeur'; exit 1 }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $p = Start-Process "$PWD\Lunacrypt\Lunacrypt.exe" -ArgumentList '--essai', "$PWD\captures" -PassThru
+          $null = $p.Handle
+          $fini = $p.WaitForExit(240000)
+          if (-not $fini) { $p.Kill() }
+          Get-Content captures\journal.txt, captures\plantage.txt -Encoding utf8 -ErrorAction SilentlyContinue
+          if (-not $fini) { Write-Host 'Le jeu ne répond plus'; exit 1 }
+          Write-Host ('Code de sortie : 0x{0:X}' -f $p.ExitCode)
+          if ($p.ExitCode) { exit 1 }
+
+      - name: Captures en PNG
+        if: always()
+        run: |
+          magick mogrify -format png captures\*.bmp
+          Remove-Item captures\*.bmp
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-windows
+          path: captures
+
+  publier:
+    needs: [compiler, essai]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lunacrypt-windows
+          path: paquet
+      - name: Publier dans la version « windows »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd paquet && zip -qr9 ../Lunacrypt-windows.zip Lunacrypt)
+          { echo "Dézippe le dossier et lance Lunacrypt.exe : rien à installer."; echo; cat swift/outils/nouveautes.md; echo; echo "Compilée depuis ${GITHUB_SHA::7}."; } > notes.md
+          gh release delete windows -y --cleanup-tag || true
+          gh release create windows Lunacrypt-windows.zip --target "$GITHUB_SHA" --prerelease --title "Lunacrypt pour Windows (bêta)" \
+            --notes-file notes.md

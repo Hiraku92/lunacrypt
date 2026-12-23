@@ -29,7 +29,7 @@ func connexe(_ g: [[Character]]) -> Bool {
     return n == libres
 }
 
-/// Même suite d'appels à r() que le JS : même salle pour une même graine.
+/// Une même graine donne toujours la même salle.
 func genererPlan(_ r: () -> Double) -> [(Int, Int, Int, Int, Character)] {
     if r() < 0.18 { return PLANS[Int(Math.floor(r() * Double(PLANS.count)))] }
     let H = AH, yMin = 3, yMax = H - 5
@@ -39,7 +39,7 @@ func genererPlan(_ r: () -> Double) -> [(Int, Int, Int, Int, Character)] {
         func sym(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ t: Character) {
             plan.append((x, y, w, h, t)); let mx = AW - x - w; if mx != x { plan.append((mx, y, w, h, t)) }
         }
-        let motif = ent(0, 6)
+        let motif = ent(0, 10)
         if motif == 0 {            // piliers
             var k = ent(2, 4)
             while k > 0 { let s = r() < 0.35 ? 2 : 1; sym(ent(1, 5), ent(yMin, yMax - s), s, s, "#"); k -= 1 }
@@ -62,6 +62,19 @@ func genererPlan(_ r: () -> Double) -> [(Int, Int, Int, Int, Character)] {
             let cy = Int(Math.floor(Double(H) / 2)) - 1
             plan.append((6, cy, 3, ent(2, 3), "o"))
             sym(2, ent(yMin, cy - 3), 2, 1, "#"); sym(2, ent(cy + 4, yMax - 1), 1, 2, "#")
+        } else if motif == 7 {     // escaliers en diagonale
+            let y0 = ent(yMin, yMin + 3), pas = ent(3, 4)
+            for k in 0..<4 { sym(1 + k, y0 + k * pas, 2, 1, k == 3 && r() < 0.5 ? "o" : "#") }
+        } else if motif == 8 {     // couloir en S (murs qui se répondent)
+            let a = ent(yMin + 1, yMin + 3), b = Int(Math.floor(Double(H) / 2)), c = ent(yMax - 4, yMax - 2)
+            plan.append((0, a, 8, 1, "#")); plan.append((AW - 8, b, 8, 1, "#")); plan.append((0, c, 8, 1, "#"))
+            if r() < 0.5 { plan.append((AW - 3, a + 2, 1, 2, "#")); plan.append((2, b + 2, 1, 2, "#")) }
+        } else if motif == 9 {     // îlots semés
+            var k = ent(5, 8)
+            while k > 0 { plan.append((ent(1, AW - 3), ent(yMin, yMax - 1), ent(1, 2), 1, r() < 0.25 ? "o" : "#")); k -= 1 }
+        } else if motif == 10 {    // anneau ouvert aux quatre coins
+            let c = Int(Math.floor(Double(H) / 2)), d = ent(3, 4)
+            plan.append((5, c - d, 5, 1, "#")); plan.append((5, c + d, 5, 1, "#")); sym(3, c - 1, 1, 3, "#")
         } else {                   // arène presque vide
             sym(ent(1, 3), Int(Math.floor(Double(H) * 0.35)), 1, 1, "#"); sym(ent(1, 3), Int(Math.floor(Double(H) * 0.7)), 1, 1, "#")
         }
@@ -98,7 +111,7 @@ let DIALOGUES: [String: [(String, String, String)]] = [
         ("oscar", "ÉTERNEL, C'EST LONG. SURTOUT VERS LA FIN.", "ETERNITY IS LONG. ESPECIALLY TOWARDS THE END."),
         ("heros", "...", "..."),
         ("oscar", "ET IL A LAISSÉ SA CAPE. NON, ON NE LA PREND PAS. ELLE SENT LE CAVEAU.", "AND HE LEFT HIS CAPE. NO, WE'RE NOT TAKING IT. IT SMELLS LIKE A CRYPT."),
-        ("oscar", "DERNIER ARRÊT : LES CATACOMBES. C'EST CHEZ MOI. PARDON D'AVANCE POUR LA FAMILLE.", "LAST STOP: THE CATACOMBS. THAT'S MY PLACE. SORRY IN ADVANCE ABOUT THE FAMILY."),
+        ("oscar", "PROCHAIN ARRÊT : LES CATACOMBES. C'EST CHEZ MOI. PARDON D'AVANCE POUR LA FAMILLE.", "NEXT STOP: THE CATACOMBS. THAT'S MY PLACE. SORRY IN ADVANCE ABOUT THE FAMILY."),
     ],
     "debut2": [
         ("oscar", "BIENVENUE CHEZ MOI ! FAIS PAS ATTENTION AU DÉSORDRE, CE SONT MES COUSINS.", "WELCOME HOME! IGNORE THE MESS, THOSE ARE MY COUSINS."),
@@ -110,7 +123,49 @@ let DIALOGUES: [String: [(String, String, String)]] = [
         ("roi", "MÊME MORT... J'ÉTAIS ROI...", "EVEN DEAD... I WAS KING..."),
         ("oscar", "ET MOI, MÊME MORT, JE RESTE DRÔLE. CHACUN SON TALENT.", "AND EVEN DEAD, I'M STILL FUNNY. TO EACH THEIR OWN."),
         ("heros", "...", "..."),
-        ("oscar", "REGARDE. LE JOUR SE LÈVE. JE CROIS QUE JE VAIS ME METTRE À L'OMBRE.", "LOOK. THE SUN IS COMING UP. I THINK I'LL STEP INTO THE SHADE."),
+        ("oscar", "REGARDE ! LE JOUR SE LÈVE ! ON A... ATTENDS. IL SE RECOUCHE.", "LOOK! THE SUN IS COMING UP! WE DID... WAIT. IT'S GOING BACK DOWN."),
+        ("heros", "...", "..."),
+        ("oscar", "LE SOLEIL A VU TA TÊTE ET IL A FAIT DEMI-TOUR. OU ALORS QUELQU'UN LE RETIENT, LÀ-HAUT.", "THE SUN SAW YOUR FACE AND TURNED AROUND. OR SOMEONE UP THERE IS HOLDING IT BACK."),
+        ("oscar", "ON MONTE. PAR LE JARDIN. MÉFIE-TOI DES FLEURS, ELLES ONT FAIM.", "WE'RE GOING UP. THROUGH THE GARDEN. WATCH THE FLOWERS, THEY'RE HUNGRY."),
+    ],
+    "debut3": [
+        ("oscar", "LE JARDIN DES RONCES. AVANT, IL Y AVAIT UN BANC ET DES PIGEONS.", "THE GARDEN OF THORNS. IT USED TO HAVE A BENCH AND PIGEONS."),
+        ("heros", "...", "..."),
+        ("oscar", "ILS ONT MANGÉ LES PIGEONS. ET LE BANC.", "THEY ATE THE PIGEONS. AND THE BENCH."),
+        ("oscar", "LES ÉPOUVANTAILS N'AVANCENT QUE QUAND TU T'ARRÊTES. TU VAS DEVOIR TE DÉCIDER, POUR UNE FOIS.", "THE SCARECROWS ONLY MOVE WHEN YOU STOP. YOU'LL HAVE TO MAKE UP YOUR MIND, FOR ONCE."),
+    ],
+    "fin3": [
+        ("dame", "MES ROSES... QUI VA ARROSER... MES ROSES...", "MY ROSES... WHO WILL WATER... MY ROSES..."),
+        ("oscar", "PERSONNE, MADAME. C'EST TOUT L'INTÉRÊT.", "NO ONE, MA'AM. THAT'S THE WHOLE POINT."),
+        ("heros", "...", "..."),
+        ("oscar", "NE ME REGARDE PAS COMME ÇA. J'AI UN PÉTALE COINCÉ DANS L'ORBITE, C'EST TOUT.", "DON'T LOOK AT ME LIKE THAT. I'VE GOT A PETAL STUCK IN MY EYE SOCKET, THAT'S ALL."),
+    ],
+    "debut4": [
+        ("oscar", "L'OPÉRA ENGLOUTI. ON M'Y A INVITÉ UNE FOIS. EN ACCESSOIRE.", "THE DROWNED OPERA. I WAS INVITED ONCE. AS A PROP."),
+        ("oscar", "JE JOUAIS LE CRÂNE DANS HAMLET. LE MEILLEUR RÔLE DE LA PIÈCE. AUCUNE RÉPLIQUE.", "I PLAYED THE SKULL IN HAMLET. BEST PART IN THE PLAY. NO LINES."),
+        ("heros", "...", "..."),
+        ("oscar", "VOILÀ. EXACTEMENT COMME TOI.", "THERE YOU GO. JUST LIKE YOU."),
+        ("oscar", "L'EAU TE RALENTIT, ET LA DIVA CHANTE FORT. RESTE AU SEC, ET BOUCHE-TOI LES OREILLES.", "WATER SLOWS YOU DOWN, AND THE DIVA IS LOUD. STAY DRY AND COVER YOUR EARS."),
+    ],
+    "fin4": [
+        ("diva", "UN... DERNIER... RAPPEL...", "ONE... LAST... ENCORE..."),
+        ("oscar", "NON.", "NO."),
+        ("heros", "...", "..."),
+        ("oscar", "QUOI ? QUATRE HEURES QU'ELLE CHANTE. J'AI ÉTÉ POLI TROIS SIÈCLES, ÇA SUFFIT.", "WHAT? FOUR HOURS OF SINGING. I'VE BEEN POLITE FOR THREE CENTURIES, THAT'S ENOUGH."),
+        ("oscar", "BON. IL NE RESTE QU'UN ÉTAGE. ET JE CROIS QU'IL NOUS REGARDE.", "RIGHT. ONLY ONE FLOOR LEFT. AND I THINK IT'S WATCHING US."),
+    ],
+    "debut5": [
+        ("oscar", "LA CRYPTE DE LA LUNE. TU TE DEMANDAIS QUI EMPÊCHE LE JOUR DE SE LEVER ?", "THE MOON CRYPT. EVER WONDER WHO KEEPS THE SUN FROM RISING?"),
+        ("heros", "...", "..."),
+        ("oscar", "ELLE. LÀ. LA GROSSE. NE LUI DIS PAS QUE J'AI DIT GROSSE.", "HER. RIGHT THERE. THE BIG ONE. DON'T TELL HER I SAID BIG."),
+        ("oscar", "ELLE CHANGE DE VISAGE CINQ FOIS. APPRENDS-LES, IL Y AURA CONTRÔLE.", "SHE CHANGES FACES FIVE TIMES. LEARN THEM, THERE WILL BE A TEST."),
+    ],
+    "fin5": [
+        ("lune", "SANS MOI... IL FERA JOUR... TOUS LES JOURS...", "WITHOUT ME... THERE WILL BE DAY... EVERY DAY..."),
+        ("heros", "...", "..."),
+        ("oscar", "C'EST UN PEU LE PRINCIPE, OUI.", "THAT'S SORT OF THE IDEA, YES."),
+        ("lune", "JE REVIENDRAI. CE SOIR, VERS VINGT HEURES.", "I WILL RETURN. TONIGHT, AROUND EIGHT."),
+        ("oscar", "ELLE EST PONCTUELLE. ON A LA JOURNÉE. TU SAIS JOUER AUX OSSELETS ?", "SHE'S PUNCTUAL. WE'VE GOT THE DAY. CAN YOU PLAY KNUCKLEBONES?"),
     ],
 ]
 
@@ -123,6 +178,9 @@ func orateur(_ qui: String) -> Orateur {
     case "nyctale": return Orateur(nom: nomBoss(0), col: "#ff6a5a", sp: sp("portraitNyctale"))
     case "gardien": return Orateur(nom: nomBoss(1), col: "#ff6a5a", sp: sp("chevalier"))
     case "comte": spritesComte(); return Orateur(nom: nomBoss(1), col: "#ff6a5a", sp: sp("portraitComte"))
+    case "dame": return Orateur(nom: nomBoss(3), col: "#ff7fb2", sp: sp("portraitDame"))
+    case "diva": return Orateur(nom: nomBoss(4), col: "#58e0d0", sp: sp("portraitDiva"))
+    case "lune": return Orateur(nom: nomBoss(5), col: "#c0a8ff", sp: sp("portraitLune"))
     default: return Orateur(nom: nomBoss(2), col: "#ff6a5a", sp: sp("portraitRoi"))
     }
 }
@@ -190,21 +248,29 @@ func mondeDebloque(_ i: Int) -> Bool {
     return m[i - 1].fini
 }
 func ouvrirCarte() { G.scene = "carte"; G.grille = nil; G.partie = nil; inp.actif = false }
-func lancerMonde(_ i: Int) {
-    let partir = { nouvellePartie(ModePartie(ch: i)) }
+func lancerMonde(_ i: Int, _ noires: Int = 0) {
+    let partir = { nouvellePartie(ModePartie(ch: i, noires: noires)) }
     if !sauve.mondes![i].vu { sauve.mondes![i].vu = true; sauver(); lancerDialogue("debut" + String(i), "carte", partir) }
     else { partir() }
 }
 func positionsCarte() -> [(x: Double, y: Double)] {
-    let haut = Double(ST + 40), bas = Double(LH - SB - 72), pas = (bas - haut) / 3
-    return [0, 1, 2].map { i in (x: Math.round(Double(LW) / 2 + (i == 1 ? 32 : -30)), y: Math.round(bas - pas * (Double(i) + 0.5))) }
+    let haut = Double(ST + 30), bas = Double(LH - SB - 64), n = CHAPITRES.count, pas = (bas - haut) / Double(n)
+    return (0..<n).map { i in (x: i % 2 == 0 ? 33 : 21, y: Math.round(bas - pas * (Double(i) + 0.5))) }
 }
 func embleme(_ i: Int, _ x: Double, _ y: Double) {
     if i == 0 {
         disquePix(ctx, x, y, 9, "#d8473f"); disquePix(ctx, x - 1, y - 1, 7.5, "#e8584a")
         disquePix(ctx, x - 3, y - 2, 1.8, "#b83a36"); disquePix(ctx, x + 3, y + 2, 1.5, "#b83a36")
     } else if i == 1 { rosace(ctx, x, y, 10) }
-    else { ctx.drawImage(spT("crane3"), x - 7, y - 6) }
+    else if i == 2 { ctx.drawImage(spT("crane3"), x - 7, y - 6) }
+    else if i == 3 {
+        // une rose et ses deux feuilles
+        disquePix(ctx, x - 5, y + 5, 3, "#4d8a4c"); disquePix(ctx, x + 6, y + 5, 3, "#4d8a4c")
+        disquePix(ctx, x, y - 1, 7, "#c22c70"); disquePix(ctx, x - 1, y - 2, 5, "#ff5fa2")
+        ctx.fillStyle = "#741446"; ctx.fillRect(x - 3, y - 3, 5, 1); ctx.fillRect(x + 1, y - 3, 1, 4); ctx.fillRect(x - 2, y, 4, 1); ctx.fillRect(x - 2, y - 1, 1, 1)
+        ctx.fillStyle = "#ffc0dc"; ctx.fillRect(x - 3, y - 6, 3, 1)
+    } else if i == 4 { let s = sp("masque"); ctx.drawImage(s.n, Math.round(x - Double(s.w) / 2), Math.round(y - Double(s.h) / 2)) }
+    else { dessinerLune(ctx, x, y, 9, phaseLune(), "#f4eed2", "#d8cfa8", "#c9bf95", "#2a2650") }
 }
 func cadenas(_ x: Double, _ y: Double) {
     ctx.fillStyle = "#b9b2d6"
@@ -222,21 +288,16 @@ func boutonRetour(_ fn: @escaping () -> Void) {
 }
 func dessinerCarte() {
     ctx.drawImage(accueilCnv, 0, 0)
-    voile(0.55)
+    voile(0.62)
     boutonRetour({ G.scene = "accueil" })
-    avec(0, { texte(ctx, L("CARTE DU MONDE", "WORLD MAP"), Double(LW) / 2, Double(ST + 8), "#e3b44c", 1, "c") }, G.sceneT, "y", -1)
-    let P = positionsCarte()
+    avec(0, { texte(ctx, L("LA TOUR DE LUNACRYPT", "THE TOWER OF LUNACRYPT"), Double(LW) / 2 + 8, Double(ST + 9), "#e3b44c", 1, "c") }, G.sceneT, "y", -1)
+    let P = positionsCarte(), dernier = dernierMonde()
     // chemin en pointillés
-    for i in 0..<2 {
+    for i in 0..<(P.count - 1) {
         let a = P[i], b = P[i + 1], ouvert = mondeDebloque(i + 1)
-        let n = Int(Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 4))
         ctx.fillStyle = ouvert ? "#e3b44c" : "#4a4670"
-        var k = 2
-        while k < n - 1 {
-            let t = Double(k) / Double(n), bx = a.x + (b.x - a.x) * t + Math.sin(t * Math.PI) * (i != 0 ? -16 : 16), by = a.y + (b.y - a.y) * t
-            ctx.fillRect(Math.round(bx), Math.round(by), 2, 2)
-            k += 1
-        }
+        let n = Int(Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 4))
+        if n > 1 { for k in 1..<n { let t = Double(k) / Double(n); ctx.fillRect(Math.round(a.x + (b.x - a.x) * t), Math.round(a.y + (b.y - a.y) * t), 2, 2) } }
     }
     for (i, p) in P.enumerated() {
         let ok = mondeDebloque(i), m = sauve.mondes?[i] ?? MondeSauve(), C = CHAPITRES[i]
@@ -246,23 +307,21 @@ func dessinerCarte() {
         let y = p.y + (bas ? 1 : 0) + (ok ? flotte(2, 1, Double(i) * 1.7) : 0)
         let x = p.x + (refus ? Math.round(Math.sin(G.t * 50) * 2) : 0)
         avec(i + 1, {
-            disquePix(ctx, x, y, 19, ok ? C.accent : "#3b3358")
-            disquePix(ctx, x, y, 17, "#07050c")
-            disquePix(ctx, x, y, 16, ok ? C.mur.clair : "#141018")
-            embleme(i, x, y)
-            if !ok { disquePix(ctx, x, y, 16, "#07050c", 0.6); cadenas(x, y) }
-            let nom = nomChap(i), demi = Double(largeurTexte(nom)) / 2
-            let tx = Math.max(demi + 3, Math.min(Double(LW) - demi - 3, x))
-            texte(ctx, nom, tx, y + 23, ok ? "#f2eefc" : "#6b6798", 1, "c")
+            if i == dernier && !m.fini { poserDisque(x, y, 17 + Double(flotte(4, 1)), "#ffe08a", 0.25) }
+            poserDisque(x, y, 15, ok ? C.accent : "#3b3358", 1); poserDisque(x, y, 14, "#07050c", 1); poserDisque(x, y, 13, ok ? C.mur.clair : "#141018", 1)
+            if ok { embleme(i, x, y) } else { cadenas(x, y) }
+            texte(ctx, nomChap(i), p.x + 20, y - 8, ok ? "#f2eefc" : "#6b6798", 1)
             let etat = !ok ? L("VERROUILLÉ", "LOCKED") : (m.fini ? L("LIBÉRÉ", "CLEARED") : (m.meilleur != 0 ? L("RECORD ", "BEST ") + String(m.meilleur) + "/" + String(NIVEAUX) : L("NOUVEAU", "NEW")))
-            let de = Double(largeurTexte(etat)) / 2
-            texte(ctx, etat, Math.max(de + 3, Math.min(Double(LW) - de - 3, x)), y + 32, m.fini ? "#e3b44c" : (ok ? "#7fb4ff" : "#4a4670"), 1, "c", nil)
-        })
-        G.ui.append(ZoneUi(x: p.x - 42, y: p.y - 22, w: 84, h: 62, fn: { if ok { lancerMonde(i) } else { G.refus = Marque(id: cle, t: G.t) } }, cle: cle))
+            texte(ctx, etat, p.x + 20, y + 2, m.fini ? "#e3b44c" : (ok ? "#7fb4ff" : "#4a4670"), 1, "g", nil)
+            // lunes noires déjà battues dans ce monde
+            let xl = p.x + 26 + Double(largeurTexte(etat))
+            if m.noires > 1 { for k in 0..<min(5, m.noires - 1) { poserDisque(xl + Double(k * 8), y + 5, 3, "#c0a8ff", 1); poserDisque(xl + Double(k * 8), y + 5, 2, "#0a0612", 1) } }
+        }, G.sceneT, "x", i % 2 != 0 ? 1 : -1)
+        G.ui.append(ZoneUi(x: 0, y: p.y - 17, w: Double(LW), h: 34, fn: { if ok { ouvrirPreparation(i) } else { G.refus = Marque(id: cle, t: G.t) } }, cle: cle))
     }
-    // le héros attend devant le dernier monde ouvert
-    let dernier = [2, 1, 0].first { mondeDebloque($0) } ?? 0, ph = P[dernier]
-    avec(4, { ctx.drawImage((Int(Math.floor(G.t * 2)) % 2 != 0 ? sp("heros") : sp("heros2")).n, ph.x + (dernier == 1 ? -40 : 25), ph.y - 12 + flotte(3, 1)) })
+    // le héros attend au dernier étage ouvert
+    let ph = P[dernier]
+    avec(4, { ctx.drawImage((Int(Math.floor(G.t * 2)) % 2 != 0 ? sp("heros") : sp("heros2")).f, Double(LW - 21), ph.y - 1 + flotte(3, 1)) })
     dessinerCarteNuit()
 }
 
@@ -285,7 +344,7 @@ func nuitDuJour() -> NuitDuJour {
     let an = c.year ?? 1970, mois = c.month ?? 1, jj = c.day ?? 1
     let dd = jj < 10 ? "0" + String(jj) : String(jj), mm = mois < 10 ? "0" + String(mois) : String(mois)
     let jour = joursDepuisEpoque(an, mois, jj)
-    return NuitDuJour(date: String(an) + "-" + mm + "-" + dd, jour: jour, graine: hash32(Double(jour) * 2654435761 + 97), ch: jour % 3, libelle: dd + "/" + mm)
+    return NuitDuJour(date: String(an) + "-" + mm + "-" + dd, jour: jour, graine: hash32(Double(jour) * 2654435761 + 97), ch: jour % CHAPITRES.count, libelle: dd + "/" + mm)
 }
 func nuitFaite() -> Bool { let n = nuitDuJour(); return sauve.nuit != nil && sauve.nuit!.date == n.date }
 func lancerNuit() {
@@ -305,7 +364,8 @@ func toast(_ txt: String) { G.toast = Toast(txt: txt, t: 2.2) }
 
 // ------------------------------------------------------------------ pont vers l'app iPhone (vibrations, Game Center)
 // chaque son important a sa vibration
-let VIBRATIONS: [String: String] = ["blesse": "moyen", "bouclier": "leger", "boss": "fort", "bossMort": "succes", "mortJoueur": "echec", "victoire": "succes", "transfo": "fort", "choix": "leger", "niveau": "leger", "sang": "leger", "rire": "moyen"]
+let VIBRATIONS: [String: String] = ["blesse": "moyen", "bouclier": "leger", "boss": "fort", "bossMort": "succes", "mortJoueur": "echec", "victoire": "succes", "transfo": "fort", "choix": "leger", "niveau": "leger", "sang": "leger", "rire": "moyen",
+    "pouvoir": "fort", "lunePrete": "succes", "luneBoss": "fort", "transfoBoss": "fort", "coffre": "succes", "achat": "leger", "pacte": "moyen", "serment": "succes", "souffle": "fort", "poing": "moyen"]
 func vibrer(_ nom: String) {
     guard let t = VIBRATIONS[nom], sauve.vibrations != false else { return }
     natif(["action": "vibrer", "type": t])   // pas de navigator.vibrate hors de l'app

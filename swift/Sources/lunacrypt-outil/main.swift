@@ -1,10 +1,11 @@
+import Dispatch
 import Foundation
 @testable import LunacryptMoteur
 
 // Outil de test du moteur sous Windows (ou Linux, macOS) :
 //   lunacrypt-outil images <dossier>     captures PNG de scènes clés
-//   lunacrypt-outil bot <monde> <n> [talents]   parties complètes jouées par le joueur automatique
-//   lunacrypt-outil duel <monde> <n> <dons> [talents]   boss de la salle 50 avec un héros équipé
+//   lunacrypt-outil bot <monde> <n> <arme> <graine> [réflexe] [attention]   parties complètes jouées par le joueur automatique (une ligne JSON par partie)
+//   lunacrypt-outil campagne <graine> [réflexe] [attention]   un joueur part de zéro, achète ses talents et finit les six mondes
 //   lunacrypt-outil sons <dossier>       un fichier WAV par bruitage
 //   lunacrypt-outil hasard               valeurs de hash32 / aleaSeme à comparer au navigateur
 
@@ -67,62 +68,6 @@ func ecrirePNG(_ t: Toile, _ chemin: String, echelle: Int = 3) {
     FileManager.default.createFile(atPath: chemin, contents: Data(png))
 }
 
-// ------------------------------------------------------------------ joueur automatique (outils/bot.js)
-func cheminVersPorte() -> (Int, Int) {
-    let h = G.heros!
-    let sx = max(0, min(AW - 1, Int(h.x / Double(TUILE)))), sy = max(0, min(AH - 1, Int(h.y / Double(TUILE))))
-    var vu = Set<Int>([sy * AW + sx]), file = [(sx, sy)], prec: [Int: Int] = [:], q = 0
-    while q < file.count {
-        let (x, y) = file[q]; q += 1
-        if x == 7 && y == 0 {
-            var k = 7, pas: [Int] = []
-            while k != sy * AW + sx { pas.insert(k, at: 0); k = prec[k]! }
-            let p = pas.first ?? 7
-            return (p % AW, p / AW)
-        }
-        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-            let nx = x + dx, ny = y + dy, kk = ny * AW + nx
-            if nx < 0 || ny < 0 || nx >= AW || ny >= AH || vu.contains(kk) || caseGrille(nx, ny) != "." { continue }
-            vu.insert(kk); prec[kk] = y * AW + x; file.append((nx, ny))
-        }
-    }
-    return (7, 0)
-}
-/// joue jusqu'à la fin de la partie (ou `secondes` de jeu). Renvoie un résumé.
-func bot(_ secondes: Double, choix: (([Don]) -> Don)? = nil, esquive: Bool = true) -> String {
-    let h = G.heros!
-    var i = 0, pas = 0
-    let dt = 1.0 / 60
-    while Double(i) < 60 * secondes && G.scene != "fin" && G.partie != nil {
-        i += 1
-        if G.scene == "don" { let d = choix?(G.offres) ?? G.offres[Int(Math.floor(Math.random() * Double(G.offres.count)))]; choisirDon(d); continue }
-        if G.scene == "sanctuaire" { choisirSanctuaire(OFFRES_SANCTUAIRE[1]); continue }
-        if G.scene == "dialogue" { finDialogue(); continue }
-        if G.scene == "pause" { G.scene = "jeu" }
-        if G.scene != "jeu" { _ = image(dt); continue }
-        if G.nettoyee && G.ames.isEmpty {
-            let (tx, ty) = cheminVersPorte()
-            var cx = Double(tx * TUILE + 5), cy = Double(ty * TUILE + 5)
-            if h.y < Double(TUILE) && Math.abs(h.x - 75) < 3 { cx = 75; cy = -20 }
-            inp.actif = true; inp.ox = 0; inp.oy = 0; inp.x = cx - h.x; inp.y = cy - h.y
-        } else if esquive {
-            // bouge 0,6 s toutes les 2 s, de côté, comme un joueur
-            pas = (pas + 1) % 120
-            if pas < 36 { inp.actif = true; inp.ox = 0; inp.oy = 0; inp.x = Math.sin(Double(i) / 97) > 0 ? 10 : -10; inp.y = h.y < Double(ARH) - 40 ? 4 : -4 }
-            else { inp.actif = false }
-        } else { inp.actif = false }
-        G.t += dt
-        if G.scene != G.scenePrec { G.scenePrec = G.scene; G.sceneT = 0 }
-        G.sceneT += dt
-        majMinuteries()
-        maj(dt)
-    }
-    inp.actif = false
-    let p = G.partie
-    if let f = G.fin { return (f.victoire ? "GAGNÉ" : "perdu salle \(f.salle + 1)") + " niv\(f.niveau) \(Int(Double(i) / 60))s" }
-    return "en cours salle \((p?.salle ?? 0) + 1) \(Int(Double(i) / 60))s"
-}
-
 // ------------------------------------------------------------------ commandes
 func preparer(_ talents: [String: Int] = [:]) {
     hoteTest.donnees = nil
@@ -142,57 +87,112 @@ func talentsDe(_ s: String?) -> [String: Int] {
 let args = CommandLine.arguments
 let commande = args.count > 1 ? args[1] : "aide"
 Math.semer(12345)
+// réglages à comparer : REGLAGE_PV=1.3 REGLAGE_DEG=1.5 …
+func reglage(_ nom: String, _ defaut: Double) -> Double { Double(ProcessInfo.processInfo.environment["REGLAGE_" + nom] ?? "") ?? defaut }
+REGLAGES = Reglages(pv: reglage("PV", REGLAGES.pv), deg: reglage("DEG", REGLAGES.deg), degFin: reglage("DEGFIN", REGLAGES.degFin), nb: reglage("NB", REGLAGES.nb), boss: reglage("BOSS", REGLAGES.boss))
 
 switch commande {
 case "images":
     let dossier = args.count > 2 ? args[2] : "captures"
     try? FileManager.default.createDirectory(atPath: dossier, withIntermediateDirectories: true)
     func capture(_ nom: String) { ecrirePNG(ctx, dossier + "/" + nom + ".png"); print("capture " + nom) }
+    phaseForcee = 0.42
     preparer()
-    avancer(1.5); capture("01-accueil")
-    G.retourReglages = "accueil"; G.scene = "reglages"; avancer(1); capture("02-reglages")
-    G.scene = "talents"; sauve.ames = 500; avancer(1); capture("03-talents")
-    ouvrirCarte(); avancer(1.2); capture("04-carte")
-    nouvellePartie(ModePartie(ch: 0)); avancer(3.5); capture("05-monde1-salle1")
-    ouvrirDon(); avancer(1); capture("06-dons")
-    G.scene = "pause"; avancer(1); capture("07-pause")
-    for ch in 0..<3 {
-        nouvellePartie(ModePartie(ch: ch)); G.partie!.salle = 23; entrerSalle(false); avancer(3); capture("08-monde\(ch + 1)-salle24")
-        G.partie!.salle = 49; entrerSalle(false); avancer(4); capture("09-monde\(ch + 1)-boss")
+    avancer(1.5); capture("00-accueil-neuf")
+    derangerOscar(); avancer(0.6); capture("00-oscar")
+    let duree = ["accueil": 1.5, "monde2-comte": 5, "monde3-boss": 5, "monde4": 4, "monde5": 4, "monde6": 4, "monde4-boss": 6, "monde5-boss": 6, "monde6-boss": 6, "monde6-boss-fin": 5, "monde1": 4]
+    for (i, e) in DEMO_ETAPES.enumerated() {
+        demo(e); avancer(duree[e] ?? 1.3); capture(String(format: "%02d-", i + 1) + e)
     }
-    nouvellePartie(ModePartie(ch: 1)); G.partie!.salle = 49; entrerSalle(false); avancer(3)
-    if let b = G.ennemis.first(where: { $0.type == "comte" }) { b.pv = b.pvMax * 0.49; avancer(1.2); capture("10-comte-transformation"); avancer(5); capture("11-comte-phase2") }
-    nouvellePartie(ModePartie(ch: 0)); G.partie!.salle = 4; entrerSalle(false); avancer(2); capture("12-sanctuaire")
-    lancerDialogue("debut1", "carte", {}); avancer(2); capture("13-dialogue")
-    terminer(false); avancer(1.5); capture("14-fin")
-    lancerTuto(); avancer(2); capture("15-tutoriel")
+    // les boss des nouveaux mondes : plusieurs instants, avant et après la transformation
+    for (ch, id) in [(3, "dame"), (4, "diva"), (5, "lune")] {
+        demoSalle(ch, 50, invincible: true)
+        for k in 1...4 { avancer(2.3); capture("30-" + id + "-\(k)") }
+        if let b = G.ennemis.first(where: { $0.type == id }) { b.pv = b.pvMax * 0.49 }
+        for k in 5...8 { avancer(2.3); capture("30-" + id + "-\(k)") }
+    }
+    // une salle de chaque rencontre et des nouveaux mondes, vues au calme
+    for ch in 0..<CHAPITRES.count { for sl in [3, 13, 37] { demoSalle(ch, sl, invincible: true); avancer(2.2); capture("40-monde\(ch + 1)-salle\(sl)") } }
+    demoRencontre("colporteur"); avancer(1.5); capture("50-salle-colporteur")
+    demoRencontre("pacte"); avancer(1.5); capture("51-salle-pacte")
+    demo("armurerie"); G.page = 0; avancer(1); capture("52-armes")
+    demo("talents"); G.page = 1; avancer(1); capture("53-talents-destin")
+    demo("serments"); G.page = 1; avancer(1); capture("54-serments-2")
+    for id in ["loup", "lune", "masque"] { demo("bestiaire"); G.fiche = id; avancer(1); capture("55-bestiaire-" + id) }
+    sauve.armes = ARMES.map { $0.id }
+    for (i, a) in ARMES.enumerated() { sauve.arme = a.id; demoSalle(1, 12, invincible: true, dons: ["double"]); avancer(3.2); capture("60-arme\(i)-" + a.id) }
+    sauve.arme = "dagues"; sauve.pouvoirs = POUVOIRS.map { $0.id }
+    for (i, p) in POUVOIRS.enumerated() { sauve.pouvoir = p.id; demoSalle(2, 22, invincible: true); avancer(2); G.partie!.jauge = 1; G.partie!.jaugePrete = true; avancer(0.1); capture("61-jauge\(i)"); declencherPouvoir(); avancer(0.35); capture("61-pouvoir\(i)-" + p.id) }
+    for l in ["debut3", "fin4", "fin5"] { G.partie = nil; lancerDialogue(l, "carte", {}); avancer(1.6); capture("62-dialogue-" + l) }
+    LANG = "en"
+    demo("preparation"); avancer(1); capture("70-en-preparation"); demo("armurerie"); avancer(1); capture("71-en-armurerie"); demo("serments"); avancer(1); capture("72-en-serments"); demo("accueil"); avancer(1.5); capture("73-en-accueil")
+    // pleine lune : le texte d'effet le plus long
+    phaseForcee = 0.5
+    demo("preparation"); avancer(1); capture("74-en-pleine-lune")
+    LANG = "fr"; demo("preparation"); avancer(1); capture("74-pleine-lune")
+    demo("accueil"); avancer(1.5); capture("74-pleine-lune-accueil"); phaseForcee = 0.42
+    demo("monde1"); avancer(1); G.voile = 1; G.scene = "pause"; avancer(0.6); capture("75-pause-porte")
+    // écran d'iPhone SE : le plus petit
+    redimensionner(cw: 750, ch: 1334, st: 20, sb: 0, dpr: 2)
+    for e in ["accueil", "carte", "preparation", "armurerie", "bestiaire", "serments", "talents", "monde4-boss", "colporteur", "pacte", "fin"] { demo(e); avancer(1.4); capture("80-petit-" + e) }
 case "bot":
-    let ch = args.count > 2 ? Int(args[2]) ?? 0 : 0, n = args.count > 3 ? Int(args[3]) ?? 3 : 3
-    preparer(talentsDe(args.count > 4 ? args[4] : nil))
+    let ch = args.count > 2 ? Int(args[2]) ?? 0 : 0, n = args.count > 3 ? Int(args[3]) ?? 3 : 3, arme = args.count > 4 ? args[4] : "dagues", graine = args.count > 5 ? Int(args[5]) ?? 1000 : 1000
+    var profil = Profil()
+    if args.count > 6, let x = Int(args[6]) { profil.reflexe = x }
+    if args.count > 7, let x = Double(args[7]) { profil.attention = x }
     for k in 0..<n {
-        Math.semer(UInt64(1000 + k))
+        preparer(talentsMonde(ch)); sauve.son = false; sauve.musique = false
+        Math.semer(UInt64(graine + k)); phaseForcee = Math.random()
+        for i in 0..<CHAPITRES.count { sauve.mondes![i].vu = true; sauve.mondes![i].fini = i < ch }
+        sauve.armes = ARMES.map { $0.id }; sauve.arme = arme; sauve.pouvoirs = POUVOIRS.map { $0.id }; sauve.pouvoir = sauve.pouvoirs[(graine / 400 + graine % 100 + k) % sauve.pouvoirs.count]
         nouvellePartie(ModePartie(ch: ch)); G.scene = "jeu"
-        print("partie \(k + 1) : " + bot(1500))
+        let r = jouerPartie(profil)
+        print(json(r, ["variante": ProcessInfo.processInfo.environment["VARIANTE"] ?? "", "arme": arme, "pouvoir": sauve.pouvoir, "graine": graine + k]))
     }
-case "duel":
-    let ch = args.count > 2 ? Int(args[2]) ?? 0 : 0, n = args.count > 3 ? Int(args[3]) ?? 5 : 5, ndons = args.count > 4 ? Int(args[4]) ?? 15 : 15
-    preparer(talentsDe(args.count > 5 ? args[5] : nil))
-    var gagnes = 0
-    for k in 0..<n {
-        Math.semer(UInt64(2000 + k))
-        nouvellePartie(ModePartie(ch: ch))
-        for _ in 0..<ndons { tirerOffres(); G.partie!.enAttente = 1; choisirDon(G.offres[Int(Math.floor(Math.random() * Double(G.offres.count)))]) }
-        G.partie!.niveau = ndons + 1; G.partie!.salle = 49; entrerSalle(false); G.scene = "jeu"
-        let r = bot(400)
-        if r.hasPrefix("GAGNÉ") { gagnes += 1 }
-        let b = G.ennemis.first { $0.boss }
-        print("duel \(k + 1) : " + r + (b != nil ? " boss \(Int(100 * b!.pv / b!.pvMax)) %" : ""))
+case "campagne":
+    let graine = args.count > 2 ? Int(args[2]) ?? 1 : 1
+    var profil = Profil()
+    if args.count > 3, let x = Int(args[3]) { profil.reflexe = x }
+    if args.count > 4, let x = Double(args[4]) { profil.attention = x }
+    preparer(); sauve.son = false; sauve.musique = false
+    Math.semer(UInt64(graine))
+    var essais = 0, heures = 0.0
+    for ch in 0..<CHAPITRES.count {
+        var n = 0, duree = 0.0
+        while !sauve.mondes![ch].fini && n < 25 {
+            n += 1; phaseForcee = Math.random()
+            nouvellePartie(ModePartie(ch: ch)); if G.scene != "don" { G.scene = "jeu" }
+            let r = jouerPartie(profil); duree += r.duree
+            if r.bloque { print("BLOQUÉ monde \(ch + 1) salle \(r.salle)") }
+            // il dépense ses âmes : le talent le moins cher d'abord
+            while let t = TALENTS.filter({ nivTalent($0.id) < $0.max }).min(by: { coutTalent($0) < coutTalent($1) }), sauve.ames >= coutTalent(t) { sauve.ames -= coutTalent(t); sauve.talents[t.id] = nivTalent(t.id) + 1 }
+        }
+        essais += n; heures += duree / 3600
+        print("{\"graine\":\(graine),\"monde\":\(ch + 1),\"essais\":\(n),\"minutes\":\(Int(duree / 60)),\"fini\":\(sauve.mondes![ch].fini),\"talents\":\(sauve.talents.values.reduce(0, +)),\"serments\":\(sauve.serments.count)}")
+        if !sauve.mondes![ch].fini { break }
     }
-    print("gagnés : \(gagnes)/\(n)")
+    print("campagne \(graine) : \(essais) parties, " + String(format: "%.1f h", heures))
+case "vitesse":
+    // temps de calcul et de dessin d'une image, scène par scène (à 60 images par seconde, il y a 16,7 ms ; à 120, 8,3 ms)
+    preparer()
+    var lignes: [(Double, String)] = []
+    for etape in DEMO_ETAPES {
+        demo(etape); avancer(0.5)
+        var temps: [Double] = []
+        for i in 0..<300 {
+            if G.scene == "jeu" { inp.x = Math.sin(Double(i) / 25); inp.y = Math.cos(Double(i) / 25) }
+            let t = DispatchTime.now().uptimeNanoseconds
+            _ = image(1.0 / 60)
+            temps.append(Double(DispatchTime.now().uptimeNanoseconds - t) / 1e6)
+        }
+        temps.sort()
+        lignes.append((temps[150], etape + String(repeating: " ", count: max(1, 18 - etape.count)) + "médiane \(Math.round(temps[150] * 100) / 100) ms, 99 % \(Math.round(temps[297] * 100) / 100) ms, pire \(Math.round(temps[299] * 100) / 100) ms"))
+    }
+    for l in lignes.sorted(by: { $0.0 > $1.0 }) { print(l.1) }
 case "sons":
     let dossier = args.count > 2 ? args[2] : "sons"
     try? FileManager.default.createDirectory(atPath: dossier, withIntermediateDirectories: true)
-    for nom in ["lancer", "touche", "crit", "ame", "niveau", "choix", "ui", "porte", "salle", "blesse", "tirE", "os", "charge", "apparition", "boss", "bossMort", "soin", "mortJoueur", "foudre", "explosion", "bouclier", "esquive", "victoire", "rire", "nuee", "sang", "transfo", "mortSquelette", "mortChauve", "mortFantome", "mortChevalier", "orbite"] {
+    for nom in ["lancer", "touche", "crit", "ame", "niveau", "choix", "ui", "porte", "salle", "blesse", "tirE", "os", "charge", "apparition", "boss", "bossMort", "soin", "mortJoueur", "foudre", "explosion", "bouclier", "esquive", "victoire", "rire", "nuee", "sang", "transfo", "mortSquelette", "mortChauve", "mortFantome", "mortChevalier", "orbite", "arbalete", "faux", "orbeTir", "lunePrete", "pouvoir", "souffle", "achat", "coffre", "pacte", "serment", "loup", "mortLoup", "corbeau", "soinEnnemi", "toile", "racines", "ronce", "spore", "note", "danse", "onde", "bulles", "eau", "vise", "rayon", "poing", "dame", "diva", "luneBoss", "lameLune"] {
         let pcm = rendreHorsLigne(nom, secondes: 4)
         ecrireWAV(pcm, frequence: 44100, chemin: dossier + "/" + nom + ".wav")
         let pic = pcm.map { Swift.abs($0) }.max() ?? 0
@@ -212,5 +212,5 @@ case "hasard":
     let r = aleaSeme(hash32(42))
     print("aleaSeme(hash32(42)) : " + (0..<5).map { _ in String(format: "%.10f", r()) }.joined(separator: " "))
 default:
-    print("commandes : images <dossier> | bot <monde> <n> [talents] | duel <monde> <n> <dons> [talents] | sons <dossier> | hasard")
+    print("commandes : images <dossier> | bot <monde> <n> <arme> <graine> [réflexe] [attention] | campagne <graine> | sons <dossier> | hasard")
 }
