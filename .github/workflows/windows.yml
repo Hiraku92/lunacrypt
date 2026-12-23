@@ -72,6 +72,14 @@ jobs:
           $p = Start-Process "$env:RUNNER_TEMP\swift.exe" -ArgumentList $options -Wait -PassThru
           if ($p.ExitCode -notin 0, 3010) { Get-Content "$env:RUNNER_TEMP\swift.log" -Tail 60; exit 1 }
           Remove-Item "$env:RUNNER_TEMP\swift.exe"
+          # L'installeur de Swift 6.4 oublie des DLL dans le dossier des outils (« erreur 14001 », swiftlang/swift#92379) :
+          # chaque outil les cherche dans <outils>\<nom>\<nom>.dll, on les y remet depuis le dossier du moteur.
+          $s = "$env:LOCALAPPDATA\Programs\Swift"
+          $outils = (Get-Item "$s\Toolchains\*\usr\bin")[0].FullName
+          foreach ($dll in Get-Item "$s\Runtimes\*\usr\bin\*.dll" -Exclude 'msvcp*', 'vc*', 'concrt*') {
+            $place = "$outils\$($dll.BaseName)"
+            if (-not (Test-Path "$place\$($dll.Name)")) { Write-Host "ajout de $($dll.Name)"; $null = mkdir $place -Force; Copy-Item $dll $place }
+          }
 
       - name: Préparer l'environnement
         run: |
@@ -83,12 +91,6 @@ jobs:
           "SDKROOT=$sdk\`nMOTEUR_SWIFT=$moteur" | Out-File $env:GITHUB_ENV -Append
           $env:PATH = "$outils;$moteur;$env:PATH"; $env:SDKROOT = "$sdk\"
           swift --version
-          Write-Host '--- explorer'
-          Get-ChildItem "$s\Platforms\*\*\Developer\SDKs\*" | ForEach-Object FullName
-          Get-ChildItem "$sdk\usr\lib\swift_static" -Recurse -File -Include *.lib, *.lnk, *.json | ForEach-Object { "$($_.Length) $($_.FullName.Substring($sdk.Length))" }
-          Get-ChildItem $moteur | Format-Table Name, Length
-          Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC" -ErrorAction SilentlyContinue | ForEach-Object FullName
-          exit 0
 
       - name: Icône, manifeste et version
         working-directory: swift/outils/pc
