@@ -6,9 +6,11 @@ import Foundation
 func cibleProche() -> Ennemi? {
     let h = G.heros!
     var best: Ennemi? = nil, bd = 1e9
+    let voitTout = armeDe(h.arme).traverse
     for e in G.ennemis {
-        if e.apparition > 0 || e.alpha < 0.5 { continue }
-        let d = Math.hypot(e.x - h.x, e.y - h.y)
+        if e.apparition > 0 || e.alpha < 0.5 || e.mort || e.plonge { continue }
+        // à distance égale, on préfère une cible visible à une cible cachée derrière un bloc
+        let d = Math.hypot(e.x - h.x, e.y - h.y) + (voitTout || vueDegagee(h.x, h.y - 5, e.x, centreY(e)) ? 0 : 75)
         if d < bd { bd = d; best = e }
     }
     return best
@@ -19,7 +21,26 @@ func bonusDegats() -> Double {
     var k = 1.0
     if h.s.rage != 0 && h.pv < h.pvMax / 2 { k += h.s.rage }
     if h.s.concentration != 0 { k += Math.min(h.s.concentration, h.immobile * 0.45) }
+    if h.s.froid != 0 && h.sansTouche { k += h.s.froid }
+    if h.s.avarice != 0, let p = G.partie { k += 0.02 * Math.min(15, Math.floor(Double(p.ames) / 100)) }
+    if G.rousseT > 0 { k += 0.4 }
+    if G.partie?.pactes.contains("nuit") == true { k += 0.3 }
     return k
+}
+/// bonus de dégâts selon la cible (bourreau, tueur de géants, premier sang)
+func bonusCible(_ e: Ennemi) -> Double {
+    let s = G.heros!.s
+    var k = 1.0
+    if s.bourreau != 0 && e.pv < e.pvMax * 0.35 { k += s.bourreau }
+    if s.geants != 0 && (e.boss || e.champion || e.elite) { k += s.geants }
+    if s.premierSang != 0 && e.pv >= e.pvMax { k += s.premierSang }
+    return k
+}
+func bonusDegats(_ e: Ennemi) -> Double { bonusDegats() * bonusCible(e) }
+/// attaques par seconde, tout compris
+func cadence() -> Double {
+    let h = G.heros!
+    return h.s.cadence * armeDe(h.arme).cadence * (h.surLune ? 1.3 : 1) * (G.partie?.pactes.contains("hate") == true ? 1.25 : 1)
 }
 struct OptTir {
     var k = 1.0, v = 175.0, rebond: Int? = nil, percant: Bool? = nil, touches: [ObjectIdentifier]? = nil
@@ -37,25 +58,38 @@ func lancer(_ x: Double, _ y: Double, _ a: Double, _ o: OptTir = OptTir()) {
 
 @discardableResult
 func attaquer() -> Bool {
-    let h = G.heros!
+    let h = G.heros!, A = armeDe(h.arme)
     guard let c = cibleProche() else { return false }
+    // la faux n'attaque qu'à portée
+    if Math.hypot(c.x - h.x, centreY(c) - (h.y - 5)) > A.portee + c.r { return false }
     let a = Math.atan2(centreY(c) - (h.y - 5), c.x - h.x)
     h.face = Math.cos(a) < 0 ? -1 : 1
-    let n = h.s.multi, kMs = [1, 0.8, 0.67, 0.58], kM = n >= 1 && n <= 4 ? kMs[n - 1] : 0.55
+    h.attaques += 1
+    var elan = 1.0
+    if h.s.elan != 0 && h.course > 0.5 { elan += h.s.elan; etincelles(h.x, h.y - 6, "#bfe0ff", 6, 60) }
+    h.course = 0
+    let n = h.s.multi, kMs = [1, 0.8, 0.67, 0.58], kM = (n >= 1 && n <= 4 ? kMs[n - 1] : 0.55) * elan
     for i in 0..<n {
-        let off = (Double(i) - Double(n - 1) / 2) * 4
-        lancer(h.x - Math.sin(a) * off, h.y - 5 + Math.cos(a) * off, a, OptTir(k: kM))
+        let d = Double(i) - Double(n - 1) / 2
+        // la faux élargit son coup, les autres armes tirent côte à côte
+        if A.id == "faux" { tirArme(h.x, h.y - 5, a + d * 0.5, kM) }
+        else { let off = d * (A.id == "orbe" ? 8 : 4); tirArme(h.x - Math.sin(a) * off, h.y - 5 + Math.cos(a) * off, a, kM) }
     }
     if h.s.eventail > 0 {
-        for k in 1...h.s.eventail { lancer(h.x, h.y - 5, a + 0.38 * Double(k), OptTir(k: 0.5)); lancer(h.x, h.y - 5, a - 0.38 * Double(k), OptTir(k: 0.5)) }
+        for k in 1...h.s.eventail { tirArme(h.x, h.y - 5, a + 0.38 * Double(k), 0.5 * elan); tirArme(h.x, h.y - 5, a - 0.38 * Double(k), 0.5 * elan) }
     }
-    if h.s.arriere != 0 { lancer(h.x, h.y - 5, a + Math.PI, OptTir(k: 0.6)) }
-    SFX.jouer("lancer")
+    if h.s.arriere != 0 { tirArme(h.x, h.y - 5, a + Math.PI, 0.6 * elan) }
+    if h.s.tourbillon > 0 && h.attaques % 5 == 0 { tirAnneau(8, 0.3 + 0.2 * Double(h.s.tourbillon)); SFX.jouer("faux") }
+    if h.s.reflet > 0 {
+        let m = posReflet()
+        tirArme(m.x, m.y - 5, Math.atan2(centreY(c) - (m.y - 5), c.x - m.x), 0.4 * Double(h.s.reflet))
+    }
+    SFX.jouer(["arbalete": "arbalete", "faux": "faux", "orbe": "orbeTir"][A.id] ?? "lancer")
     return true
 }
 func tirE(_ x: Double, _ y: Double, _ a: Double, _ v: Double, _ sorte: String, _ deg: Double) {
     let b = TirE()
-    b.x = x; b.y = y; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.r = sorte == "os" ? 2 : 2.5; b.sorte = sorte; b.deg = deg
+    b.x = x; b.y = y; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.r = sorte == "os" ? 2 : 2.5; b.sorte = sorte; b.deg = deg; b.source = attaquant
     G.tirsE.append(b)
 }
 func eventailE(_ x: Double, _ y: Double, _ a: Double, _ n: Int, _ ecart: Double, _ v: Double, _ sorte: String, _ deg: Double) {
@@ -64,7 +98,7 @@ func eventailE(_ x: Double, _ y: Double, _ a: Double, _ n: Int, _ ecart: Double,
 func anneauE(_ x: Double, _ y: Double, _ n: Int, _ dec: Double, _ v: Double, _ sorte: String, _ deg: Double) {
     for i in 0..<n { tirE(x, y, dec + Double(i) * Math.PI * 2 / Double(n), v, sorte, deg) }
 }
-func sorteTir() -> String { G.partie!.ch == 2 ? "orbeV" : (G.partie!.ch == 1 ? "orbeO" : "orbe") }
+func sorteTir() -> String { ["orbe", "orbeO", "orbeV", "petale", "goutte", "eclat"][G.partie!.ch] }
 
 // ------------------------------------------------------------------ dégâts
 func etincelles(_ x: Double, _ y: Double, _ col: String, _ n: Int, _ vit: Double = 40) {
@@ -74,12 +108,19 @@ func etincelles(_ x: Double, _ y: Double, _ col: String, _ n: Int, _ vit: Double
     }
 }
 func blesser(_ e: Ennemi, _ deg: Double, _ crit: Bool, _ son: String? = "touche") {
-    if e.mort { return }
+    if e.mort || e.plonge { return }
+    if e.garde > 0 {
+        // cuirasse d'élite : elle absorbe quelques coups avant de céder
+        e.garde -= G.heros.arme == "arbalete" ? 3 : 1; e.flash = 0.05
+        etincelles(e.x, centreY(e), "#d8dcec", 4, 45); SFX.jouer(e.garde <= 0 ? "mortChevalier" : "bouclier")
+        return
+    }
     if e.intangible { if Math.random() < 0.3 { etincelles(e.x, centreY(e), "#ffd27a", 2, 30) }; return }
     e.pv -= deg; e.flash = 0.09
     G.nombres.append(Nombre(x: e.x + (Math.random() - 0.5) * 6, y: centreY(e) - (e.boss ? 18 : 9), t: 0.7, txt: chaine(Math.round(deg)) + (crit ? "!" : ""), col: crit ? "#ffd27a" : "#ffffff"))
     if son != nil || crit { SFX.jouer(crit ? "crit" : son!) }
     etincelles(e.x, centreY(e), "#ffffff", 2, 30)
+    if e.boss { gagnerLune(deg / e.pvMax * 1.4) }
     if e.pv <= 0 { tuer(e) }
 }
 /// effets des dons quand une dague touche
@@ -89,19 +130,27 @@ func effetsTouche(_ e: Ennemi, _ t: Tir) {
     if h.s.givre != 0 { e.gel = 1.5 }
     if h.s.poison != 0 { e.poison = Math.min(4 * Double(h.s.poison), e.poison + 1); e.poisonT = 3 }
     if h.s.foudre != 0 && Math.random() < h.s.foudre { foudroyer(e, t.deg * 0.6) }
-    if h.s.division && !t.enfant && t.sorte == "dague" {
+    if t.crit && fusion("vampire") && h.vampT <= 0 { h.vampT = 0.2; soignerHeros(0.01) }
+    if G.rousseT > 0 && h.vampT <= 0 { h.vampT = 0.2; soignerHeros(0.012) }
+    if h.s.division && !t.enfant && t.sorte != "faux" && t.sorte != "os" && t.sorte != "mini" {
         for s in [-0.55, 0.55] { lancer(t.x, t.y, t.a + s, OptTir(k: 0.5, rebond: 0, percant: false, touches: [ObjectIdentifier(e)], vie: 0.8, sorte: "mini", enfant: true)) }
     }
 }
+/// petit soin sans nombre affiché
+func soignerHeros(_ part: Double) {
+    let h = G.heros!
+    if h.pv > 0 && h.pv < h.pvMax { h.pv = Math.min(h.pvMax, h.pv + h.pvMax * part); G.parts.append(Part(x: h.x + (Math.random() - 0.5) * 8, y: h.y - 8, vx: 0, vy: -20, t: 0.4, col: "#7dff9a", g: 0)) }
+}
 func foudroyer(_ src: Ennemi, _ deg: Double) {
-    let autres = G.ennemis.filter { $0 !== src && !$0.mort && $0.apparition <= 0 && Math.hypot($0.x - src.x, $0.y - src.y) < 75 }
-        .sorted { Math.hypot($0.x - src.x, $0.y - src.y) < Math.hypot($1.x - src.x, $1.y - src.y) }.prefix(2)
+    let tempete = fusion("tempete")
+    let autres = G.ennemis.filter { $0 !== src && !$0.mort && $0.apparition <= 0 && Math.hypot($0.x - src.x, $0.y - src.y) < (tempete ? 95 : 75) }
+        .sorted { Math.hypot($0.x - src.x, $0.y - src.y) < Math.hypot($1.x - src.x, $1.y - src.y) }.prefix(tempete ? 4 : 2)
     var de = src
-    for z in autres { G.eclairs.append(Eclair(x1: de.x, y1: centreY(de), x2: z.x, y2: centreY(z), t: 0.18)); blesser(z, deg, false, "foudre"); de = z }
+    for z in autres { G.eclairs.append(Eclair(x1: de.x, y1: centreY(de), x2: z.x, y2: centreY(z), t: 0.18)); blesser(z, deg, false, "foudre"); if tempete { z.gel = Math.max(z.gel, 1.2) }; de = z }
 }
 /// dégâts qui durent (feu, poison) : un nombre toutes les demi-secondes
 func dot(_ e: Ennemi, _ d: Double, _ col: String, _ dt: Double) {
-    if e.mort || d <= 0 { return }
+    if e.mort || d <= 0 || e.plonge { return }
     e.pv -= d; e.dotAcc += d; e.dotN += dt
     if e.dotN > 0.5 {
         if e.dotAcc >= 1 { G.nombres.append(Nombre(x: e.x + 4, y: centreY(e) - 8, t: 0.6, txt: chaine(Math.round(e.dotAcc)), col: col)) }
@@ -126,10 +175,14 @@ func tuer(_ e: Ennemi) {
     e.mort = true
     let p = G.partie!, h = G.heros!, C = CHAPITRES[p.ch]
     p.tues += 1
+    sauve.vus[e.type] = (sauve.vus[e.type] ?? 0) + 1
+    if e.boss { compter("boss") } else { gagnerLune(e.champion ? 0.25 : (e.elite ? 0.12 : 0.05)) }
+    if e.elite { p.elites += 1; compter("elites"); mortElite(e) }
     let cols: [String: String] = ["squelette": "#e9e2c8", "chauve": "#7a4a9a", "fantome": C.suff == "C" ? "#8affc1" : "#dfe8ff", "chevalier": "#c5ccd8", "archer": "#e9e2c8", "gargouille": "#9a99aa", "crane": "#cfc6a0", "cranePetit": "#cfc6a0", "nyctale": "#8a3a7a", "comte": "#c41e3a", "gardien": "#c5ccd8", "roi": "#e0d6aa"]
+    let coul = cols[e.type] ?? COULEURS_MORT_PLUS[e.type] ?? "#ffffff"
     for _ in 0..<(e.boss ? 40 : 12) {
         let a = Math.random() * Math.PI * 2, v = 20 + Math.random() * (e.boss ? 80 : 45)
-        G.parts.append(Part(x: e.x, y: centreY(e), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0.4 + Math.random() * 0.5, col: cols[e.type] ?? "#ffffff", g: 90))
+        G.parts.append(Part(x: e.x, y: centreY(e), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0.4 + Math.random() * 0.5, col: coul, g: 90))
     }
     for _ in 0..<e.xp {
         let a = Math.random() * Math.PI * 2, v = 15 + Math.random() * 35
@@ -138,7 +191,7 @@ func tuer(_ e: Ennemi) {
     }
     if h.s.vol > 0 { h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * h.s.vol)) }
     if e.champion { h.pv = Math.min(h.pvMax, h.pv + Math.round(h.pvMax * 0.15)) }
-    if !e.boss && Math.random() < 0.08 { G.coeurs.append(Coeur(x: e.x, y: e.y, t: 0)) }
+    if !e.boss && Math.random() < (e.elite ? 0.25 : 0.08) { G.coeurs.append(Coeur(x: e.x, y: e.y, t: 0)) }
     // le crâne volant se brise en deux petits crânes
     if e.type == "crane" {
         for sgn in [-1.0, 1.0] {
@@ -154,21 +207,27 @@ func tuer(_ e: Ennemi) {
         let dg = h.s.degats * 0.6 * Double(h.s.explosion)
         for z in G.ennemis where z !== e && !z.mort && z.apparition <= 0 && Math.hypot(z.x - e.x, z.y - e.y) < 26 { blesser(z, dg, false, nil) }
     }
+    if h.s.explosion != 0 && fusion("brasier") { attaquant = ""; poserZone(e.x, e.y, 15, 2.4, "brasier", h.s.degats * 0.9, ami: true) }
+    if e.poison > 0 && fusion("peste") {
+        for z in G.ennemis where z !== e && !z.mort && z.apparition <= 0 && Math.hypot(z.x - e.x, z.y - e.y) < 46 { z.poison = Math.max(z.poison, e.poison); z.poisonT = 3; G.eclairs.append(Eclair(x1: e.x, y1: centreY(e), x2: z.x, y2: centreY(z), t: 0.12)) }
+    }
+    mortMonstre2(e)
     let sons = ["squelette": "mortSquelette", "chauve": "mortChauve", "fantome": "mortFantome", "chevalier": "mortChevalier", "archer": "mortSquelette", "gargouille": "mortChevalier", "crane": "mortSquelette", "cranePetit": "mortSquelette"]
     if e.type == "comte" { mortComte(e) }
+    if BOSS_NOUVEAUX.contains(e.type) { mortBoss2(e) }
     if e.boss {
         SFX.jouer("bossMort")
         G.secousse = 0.5
         if !G.ennemis.contains(where: { $0.boss && !$0.mort }) {
             for z in G.ennemis where !z.boss && !z.mort { z.mort = true; etincelles(z.x, centreY(z), "#ffffff", 8) }
-            G.tirsE = []
+            G.tirsE = []; G.ralenti = 1.3; G.arret = 0.14
         }
-    } else if let s = sons[e.type] { SFX.jouer(s) }
+    } else if let s = sons[e.type] ?? SONS_MORT_PLUS[e.type] { SFX.jouer(s); if e.champion { G.arret = 0.08; G.secousse = Math.max(G.secousse, 0.3) } }
 }
 
 @discardableResult
-func blesserHeros(_ d0: Double) -> Bool {
-    let h = G.heros!
+func blesserHeros(_ d0: Double, _ source: String = "") -> Bool {
+    let h = G.heros!, p = G.partie!
     if h.inv > 0 || G.scene != "jeu" { return false }
     if h.s.esquive != 0 && Math.random() < h.s.esquive {
         h.inv = 0.35
@@ -180,15 +239,26 @@ func blesserHeros(_ d0: Double) -> Bool {
         h.bouclierT = Math.max(3, 8 - 2 * Double(h.s.bouclier - 1)); h.inv = 0.5
         etincelles(h.x, h.y - 6, "#ff8a8a", 12, 50)
         SFX.jouer("bouclier")
+        if fusion("forteresse") { ondeForteresse() }
         return true
     }
-    let d = Math.max(1, Math.round(d0 * (h.s.armure != 0 ? h.s.armure : 1)))
-    h.pv -= d; h.inv = 0.8; G.secousse = 0.22
+    var prise = h.s.armure != 0 ? h.s.armure : 1
+    if h.pv < h.pvMax * 0.3 && !p.quotidien { prise *= 1 - 0.1 * Double(nivTalent("sangfroid")) }
+    let d = Math.max(1, Math.round(d0 * prise))
+    h.pv -= d; h.inv = 0.8; G.secousse = 0.22; G.arret = Math.max(G.arret, 0.05)
+    h.sansTouche = false; p.sansBlessure = false; p.coups += 1
+    p.degatsPar[source, default: 0] += d; p.tueur = source
+    if h.s.miroir != 0 { tirAnneau(8, 0.6 * h.s.miroir) }
     SFX.jouer("blesse")
     G.nombres.append(Nombre(x: h.x, y: h.y - 24, t: 0.7, txt: "-" + chaine(d), col: "#ff5a5a"))
     etincelles(h.x, h.y - 6, "#ff3b4f", 6)
     if h.pv <= 0 {
-        if G.partie!.tuto { h.pv = 1 }   // personne ne meurt pendant le tutoriel
+        if p.tuto { h.pv = 1 }   // personne ne meurt pendant le tutoriel
+        else if h.s.souffle > 0 && !h.secondSouffle {
+            h.secondSouffle = true; h.pv = Math.round(h.pvMax * 0.4); h.inv = 2.2; G.tirsE = []; G.flashL = 0.5; G.arret = 0.25
+            etincelles(h.x, h.y - 6, "#ffffff", 30, 90); SFX.jouer("souffle")
+            G.nombres.append(Nombre(x: h.x, y: h.y - 30, t: 1.3, txt: L("SECOND SOUFFLE", "SECOND WIND"), col: "#ffe08a", mot: true))
+        }
         else { h.pv = 0; terminer(false) }
     }
     return true
@@ -211,13 +281,13 @@ func majChamp() {
             let nx = x + dx, ny = y + dy
             if nx < 0 || ny < 0 || nx >= AW || ny >= AH { continue }
             let j = ny * AW + nx
-            if c[j] >= 0 || caseGrille(nx, ny) != "." { continue }
+            if c[j] >= 0 || !marchable(caseGrille(nx, ny)) { continue }
             c[j] = c[i] + 1; file.append(j)
         }
     }
     champ = c
 }
-func libre(_ tx: Int, _ ty: Int) -> Bool { tx >= 0 && ty >= 0 && tx < AW && ty < AH && caseGrille(tx, ty) == "." }
+func libre(_ tx: Int, _ ty: Int) -> Bool { tx >= 0 && ty >= 0 && tx < AW && ty < AH && marchable(caseGrille(tx, ty)) }
 func directionVers(_ e: Ennemi) -> (Double, Double) {
     let h = G.heros!, dx = h.x - e.x, dy = h.y - e.y
     var d = Math.hypot(dx, dy); if d == 0 { d = 1 }
@@ -245,6 +315,8 @@ func iaEnnemi(_ e: Ennemi, _ dt: Double) {
     var d = Math.hypot(dx, dy); if d == 0 { d = 1 }
     let sorte = sorteTir()
     e.t += dt; e.anim += dt
+    attaquant = e.type
+    if e.affixe == "sangsue" && e.pv < e.pvMax { e.pv = Math.min(e.pvMax, e.pv + e.pvMax * 0.03 * dt) }
     switch e.type {
     case "squelette":
         if e.mode != "lance" {
@@ -320,7 +392,7 @@ func iaEnnemi(_ e: Ennemi, _ dt: Double) {
             if e.t > (e.type == "crane" ? 2.6 : 1.8) { e.mode = "ruee"; e.t = 0; e.vx = dx / d * ruee; e.vy = dy / d * ruee; SFX.jouer("charge") }
         }
     default:
-        iaBoss(e, dt, dx, dy, d)
+        if !iaMonstre2(e, dt, dx, dy, d) { iaBoss(e, dt, dx, dy, d) }
     }
     // les champions lâchent en plus un anneau de tirs
     if e.champion {
@@ -332,6 +404,7 @@ func iaEnnemi(_ e: Ennemi, _ dt: Double) {
 
 func iaBoss(_ e: Ennemi, _ dt: Double, _ dx: Double, _ dy: Double, _ d: Double) {
     if e.type == "comte" { iaComte(e, dt, dx, dy); return }
+    if BOSS_NOUVEAUX.contains(e.type) { iaBoss2(e, dt, dx, dy); return }
     let h = G.heros!, rage = e.pv < e.pvMax / 2, k = rage ? 1.3 : 1.0
     let sorte = sorteTir(), dg = degE(12)
     e.t += dt * (k - 1)

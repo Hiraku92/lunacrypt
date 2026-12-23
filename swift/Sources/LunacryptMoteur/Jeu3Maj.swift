@@ -38,8 +38,8 @@ func majAllies(_ dt: Double, _ combat: Bool) {
         }
         guard let cible = c else { a.cd = 0.2; continue }
         let ang = Math.atan2(centreY(cible) - a.y, cible.x - a.x)
-        if a.oscar { lancer(a.x, a.y, ang, OptTir(k: 0.8, v: 125, rebond: 0, percant: true, vie: 1.6, sorte: "os")); a.cd = 1.6; SFX.jouer("os") }
-        else { lancer(a.x, a.y, ang, OptTir(k: 0.4, v: 160, rebond: 0, percant: false, vie: 1.2, sorte: "mini")); a.cd = 0.9 }
+        if a.oscar { lancer(a.x, a.y, ang, OptTir(k: 0.8, v: 125, rebond: 0, percant: true, vie: 1.6, sorte: "os")); a.cd = fusion("meute") ? 0.8 : 1.6; SFX.jouer("os") }
+        else { lancer(a.x, a.y, ang, OptTir(k: 0.4, v: 160, rebond: 0, percant: false, vie: 1.2, sorte: "mini")); a.cd = fusion("meute") ? 0.45 : 0.9 }
     }
 }
 
@@ -56,6 +56,10 @@ func maj(_ dt: Double) {
     G.voile = Math.max(0, G.voile - dt * 2.6)
     if !G.apparus { G.attente -= dt; if G.attente <= 0 { apparaitre() } }
     let combat = G.apparus && !G.nettoyee
+    p.duree += dt
+    let dtE = dt * tempsEnnemis()          // l'éclipse fige presque les ennemis, pas le héros
+    G.eauT = Math.max(0, G.eauT - dtE)
+    if combat { gagnerLune(0.011 * dt) }
 
     // héros
     var mx = 0.0, my = 0.0
@@ -72,29 +76,38 @@ func maj(_ dt: Double) {
     let l = Math.hypot(mx, my)
     if l > 1 { mx /= l; my /= l }
     h.bouge = l > 0.1
+    let tuile = tuileHeros()
+    h.dansEau = tuile == "e" || G.eauT > 0; h.surLune = tuile == "*"
+    if tuile == "r" { blesserHeros(degE(8), "ronces") }
+    let allure = (h.lent > 0 ? 0.62 : 1) * (h.dansEau ? 0.74 : 1)
+    h.allureX = mx * allure; h.allureY = my * allure
     if h.bouge {
-        deplacer(h, mx * h.vit * dt, my * h.vit * dt, false, true)
+        deplacer(h, mx * h.vit * allure * dt, my * h.vit * allure * dt, false, true)
         h.marche += dt
         if Math.abs(mx) > 0.2 { h.face = mx < 0 ? -1 : 1 }
         h.cd = Math.max(h.cd, 0.12)
         h.immobile = 0
-        if h.s.mobile && combat { h.mobileCd -= dt; if h.mobileCd <= 0 { h.mobileCd = attaquer() ? 2 / h.s.cadence : 0.1 } }
+        if h.s.mobile && combat { h.mobileCd -= dt; if h.mobileCd <= 0 { h.mobileCd = attaquer() ? (fusion("danse") ? 1 : 2) / cadence() : 0.1 } }
     } else {
         h.immobile += dt
         h.cd -= dt
-        if h.cd <= 0 { h.cd = attaquer() ? 1 / h.s.cadence : 0.05 }
+        if h.cd <= 0 { h.cd = attaquer() ? 1 / cadence() : 0.05 }
     }
-    h.inv = Math.max(0, h.inv - dt)
+    h.inv = Math.max(0, h.inv - dt); h.garde = Math.max(0, h.garde - dt)
     h.bouclierT = Math.max(0, h.bouclierT - dt)
+    h.vampT = Math.max(0, h.vampT - dt)
+    majDons2(dt, combat)
+    majPouvoirs(dt)
     if G.nettoyee && h.y < -3 && !G.versSuivante { G.versSuivante = true; SFX.jouer("salle") }
     if let s = G.sanctuaire, !s.pris, Math.hypot(h.x - Double(ARW) / 2, h.y - autelY()) < 14 { G.scene = "sanctuaire"; inp.actif = false; SFX.jouer("choix"); return }
+    if G.special != nil && majSpecial() { return }
 
     // compagnons et pluie de lames
     majAllies(dt, combat)
     if h.s.pluie != 0 && combat {
         h.pluieT -= dt
         if h.pluieT <= 0 {
-            h.pluieT = Math.max(2, 4.5 - Double(h.s.pluie))
+            h.pluieT = Math.max(2, 4.5 - Double(h.s.pluie)) * (fusion("jugement") ? 0.5 : 1)
             let cibles = G.ennemis.filter { !$0.mort && $0.apparition <= 0 }
             var k = 0
             while k < 3 && !cibles.isEmpty {
@@ -109,7 +122,7 @@ func maj(_ dt: Double) {
         if G.chutes[i].t <= 0 && !G.chutes[i].fait {
             G.chutes[i].fait = true
             let c = G.chutes[i]
-            for z in G.ennemis where !z.mort && z.apparition <= 0 && Math.hypot(z.x - c.x, z.y - c.y) < 11 { blesser(z, h.s.degats * bonusDegats(), false) }
+            for z in G.ennemis where !z.mort && z.apparition <= 0 && Math.hypot(z.x - c.x, z.y - c.y) < 11 { blesser(z, h.s.degats * bonusDegats(z), false) }
             etincelles(c.x, c.y - 2, "#dfe6ff", 6)
         }
     }
@@ -122,13 +135,15 @@ func maj(_ dt: Double) {
     while i < G.ennemis.count {
         let e = G.ennemis[i]
         i += 1
-        e.flash = Math.max(0, e.flash - dt); e.orbCd = Math.max(0, e.orbCd - dt)
-        if e.apparition > 0 { e.apparition -= dt; continue }
+        e.flash = Math.max(0, e.flash - dt); e.orbCd = Math.max(0, e.orbCd - dt); e.lameCd = Math.max(0, e.lameCd - dt)
+        if e.apparition > 0 { e.apparition -= dtE; continue }
         etats(e, dt)
         if e.mort { continue }
-        iaEnnemi(e, e.gel > 0 ? dt * (1 - h.s.givre) : dt)
-        if e.alpha >= 0.5 && Math.hypot(e.x - h.x, e.y - h.y) < e.r + h.r {
-            if blesserHeros(degE(e.contact)) && h.s.epines != 0 { blesser(e, h.s.degats * h.s.epines, false) }
+        let vif = vifE() * (e.affixe == "vif" ? 1.35 : 1)
+        iaEnnemi(e, dtE * vif * (e.gel > 0 ? 1 - Math.max(0.3, h.s.givre) : 1))
+        if e.alpha >= 0.5 && !e.plonge && Math.hypot(e.x - h.x, e.y - h.y) < e.r + h.r {
+            if e.affixe == "givre" { h.lent = Math.max(h.lent, 1.2) }
+            if blesserHeros(degE(e.contact), e.type) && h.s.epines != 0 { blesser(e, h.s.degats * h.s.epines, false) }
         }
     }
     let n = G.ennemis.count
@@ -149,10 +164,16 @@ func maj(_ dt: Double) {
         let t = G.tirs[it]
         it += 1
         t.vie -= dt; t.rot += dt * 14
-        if h.s.chercheuse && t.sorte != "os" {
-            var best: Ennemi? = nil, bd = 70.0
+        // le boomerang revient vers la main
+        if t.boom && !t.retour && t.vie < 1.75 { t.retour = true; t.vie = 2; t.touches.removeAll() }
+        if t.retour {
+            let bx = h.x - t.x, by = h.y - 5 - t.y, bd = Math.max(0.1, Math.hypot(bx, by)), v = Math.hypot(t.vx, t.vy)
+            t.vx = bx / bd * v; t.vy = by / bd * v; t.a = Math.atan2(by, bx)
+            if bd < 9 { t.vie = 0 }
+        } else if (h.s.chercheuse && t.sorte != "faux" || t.guide) && t.sorte != "os" {
+            var best: Ennemi? = nil, bd = t.guide ? 110.0 : 70.0
             for e in G.ennemis {
-                if e.mort || e.apparition > 0 || e.alpha < 0.5 || t.touche(e) { continue }
+                if e.mort || e.plonge || e.apparition > 0 || e.alpha < 0.5 || t.touche(e) { continue }
                 let dd = Math.hypot(e.x - t.x, centreY(e) - t.y)
                 if dd < bd { bd = dd; best = e }
             }
@@ -166,7 +187,14 @@ func maj(_ dt: Double) {
             }
         }
         let nx = t.x + t.vx * dt, ny = t.y + t.vy * dt
-        if solideTir(nx, ny) {
+        if t.sorte == "faux" {
+            // la faux fauche les tirs
+            for b in G.tirsE where b.vie > 0 && Math.hypot(b.x - t.x, b.y - t.y) < t.rayon + b.r + 1 { b.vie = 0; b.sorte = "coupe"; etincelles(b.x, b.y, "#dfe6ff", 2) }
+        }
+        if t.traverse || t.retour || t.sorte == "faux" {
+            if nx < 0 || ny < -4 || nx > Double(ARW) || ny > Double(ARH) { t.vie = 0; continue }
+        } else if solideTir(nx, ny) {
+            if t.boom { t.retour = true; t.vie = 2; t.touches.removeAll(); continue }
             if t.rebond > 0 {
                 t.rebond -= 1
                 let sx = solideTir(nx, t.y), sy = solideTir(t.x, ny)
@@ -183,11 +211,16 @@ func maj(_ dt: Double) {
             let e = G.ennemis[ie]
             ie += 1
             if e.apparition > 0 || e.alpha < 0.5 || e.mort || t.touche(e) { continue }
-            if Math.hypot(e.x - t.x, centreY(e) - t.y) < e.r + 3 {
-                blesser(e, t.deg, t.crit)
+            if e.plonge { continue }
+            if Math.hypot(e.x - t.x, centreY(e) - t.y) < e.r + t.rayon {
+                blesser(e, t.deg * bonusCible(e), t.crit)
                 effetsTouche(e, t)
                 t.touches.append(ObjectIdentifier(e))
-                if !t.percant { t.vie = 0; break }
+                if t.retour { continue }
+                if !t.percant {
+                    if t.boom { t.retour = true; t.vie = 2 } else { t.vie = 0 }
+                    break
+                }
             }
         }
     }
@@ -202,37 +235,67 @@ func maj(_ dt: Double) {
             while ie < G.ennemis.count {
                 let e = G.ennemis[ie]
                 ie += 1
-                if e.apparition > 0 || e.alpha < 0.5 || e.mort || e.orbCd > 0 { continue }
-                if Math.hypot(e.x - ox, centreY(e) - oy) < e.r + 4 { blesser(e, h.s.degats * 0.7, false, "orbite"); e.orbCd = 0.4 }
+                if e.apparition > 0 || e.alpha < 0.5 || e.mort || e.plonge || e.orbCd > 0 { continue }
+                if Math.hypot(e.x - ox, centreY(e) - oy) < e.r + 4 { blesser(e, h.s.degats * 0.7 * bonusCible(e), false, "orbite"); e.orbCd = 0.4 }
             }
             for b in G.tirsE where Math.hypot(b.x - ox, b.y - oy) < 4 { b.vie = 0; etincelles(b.x, b.y, "#7fffb0", 3) }
         }
     }
 
-    majComteFx(dt)
+    majComteFx(dtE)
+    majAttaques(dt, dtE)
     // tirs ennemis
     for b in G.tirsE {
-        b.vie -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += dt * 12
+        if b.vie <= 0 { continue }
+        b.vie -= dtE; b.rot += dtE * 12
+        if b.guide > 0 {
+            b.guide -= dtE
+            let v = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx), n = a + Math.max(-1.7 * dtE, Math.min(1.7 * dtE, ecartAngle(Math.atan2(h.y - 5 - b.y, h.x - b.x), a)))
+            b.vx = Math.cos(n) * v; b.vy = Math.sin(n) * v
+        }
+        if b.courbe != 0 {
+            let v = Math.hypot(b.vx, b.vy), n = Math.atan2(b.vy, b.vx) + b.courbe * dtE
+            b.vx = Math.cos(n) * v; b.vy = Math.sin(n) * v
+        }
+        b.x += b.vx * dtE; b.y += b.vy * dtE
+        if b.vie <= 0 && b.sorte == "toile" { attaquant = b.source; poserZone(b.x, b.y, 12, 4, "toile", 0); continue }
         if solideTir(b.x, b.y) { b.vie = 0; etincelles(b.x, b.y, b.sorte == "os" ? "#e9e2c8" : "#ff8a6a", 2); continue }
-        if Math.hypot(b.x - h.x, b.y - (h.y - 5)) < b.r + 3 { b.vie = 0; blesserHeros(b.deg) }
+        if Math.hypot(b.x - h.x, b.y - (h.y - 5)) < b.r + 3 {
+            b.vie = 0
+            if b.sorte == "toile" { h.lent = 1.4 }
+            blesserHeros(b.deg, b.source)
+        }
     }
     G.tirsE = G.tirsE.filter { $0.vie > 0 }
     G.ennemis = G.ennemis.filter { !$0.mort }
 
     // salle nettoyée
-    if G.apparus && !G.nettoyee && G.ennemis.isEmpty { G.nettoyee = true; G.porteT = 0; plusTard(0.25) { SFX.jouer("porte") } }
+    if G.apparus && !G.nettoyee && G.vagues > 0 && G.ennemis.count <= (G.typeSalle == "epreuve" ? 0 : 1) {
+        // vague suivante
+        G.vagueT += dt
+        if G.vagueT > 0.9 {
+            G.vagueT = 0
+            peupler(G.salleRng ?? Math.random, 1)
+            G.vagues -= 1
+            G.toast = Toast(txt: G.typeSalle == "epreuve" ? L("VAGUE \(3 - G.vagues) SUR 3", "WAVE \(3 - G.vagues) OF 3") : L("DU RENFORT !", "REINFORCEMENTS!"), t: 1.4)
+        }
+    }
+    if G.apparus && !G.nettoyee && G.ennemis.isEmpty && G.vagues == 0 { salleNettoyee() }
     if G.nettoyee { G.porteT = Math.min(1, G.porteT + dt * 1.2) }
 
     // âmes
     for a in G.ames {
         a.t += dt
-        if G.nettoyee && a.t > 0.5 {
+        if (G.nettoyee || h.s.aimant > 0) && a.t > 0.5 {
             let dx = h.x - a.x, dy = (h.y - 6) - a.y
             var d = Math.hypot(dx, dy); if d == 0 { d = 1 }
             a.v = Math.min(260, a.v + 380 * dt)
             a.x += dx / d * a.v * dt; a.y += dy / d * a.v * dt
             if d < 5 {
                 a.pris = true; p.xp += 1; p.ames += 1; G.bump = 0.22
+                p.amesReste += h.s.avarice + (p.lune == 4 ? 0.5 : 0)
+                if p.amesReste >= 1 { p.amesReste -= 1; p.ames += 1 }
+                if h.s.aimant > 0 { h.amesAimant += 1; if h.amesAimant % 6 == 0 { soignerHeros(0.01) } }
                 SFX.jouer("ame")
                 if p.xp >= besoinXp(p.niveau) { p.xp -= besoinXp(p.niveau); p.niveau += 1; p.enAttente += 1 }
             }
@@ -245,7 +308,7 @@ func maj(_ dt: Double) {
     var gardes: [Coeur] = []
     for var c in G.coeurs {
         c.t += dt
-        if Math.hypot(c.x - h.x, c.y - h.y) < 8 {
+        if Math.hypot(c.x - h.x, c.y - h.y) < (h.s.aimant > 0 ? 26 : 9) {
             let g = Math.round(h.pvMax * 0.12)
             h.pv = Math.min(h.pvMax, h.pv + g)
             G.nombres.append(Nombre(x: h.x, y: h.y - 24, t: 0.8, txt: "+" + chaine(g), col: "#7dff9a"))

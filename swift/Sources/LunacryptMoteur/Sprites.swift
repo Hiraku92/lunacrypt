@@ -343,6 +343,9 @@ func chargerSprites() {
     for k in ICONES_CLES { if let ic = ICONES[k] { SPicones[k] = creerSprite(ic.0, ic.1, 2) } }
     SPiconesP = [:]
     for k in ICONES_CLES { if let ic = ICONES[k] { SPiconesP[k] = creerSprite(ic.0, ic.1, 1) } }
+    // grande mise à jour : ennemis, objets, tirs, boss des mondes 4 à 6 et nouvelles icônes
+    for b in DESSINS_PLUS + BOSS_PLUS { SP[b.nom] = creerSprite(b.grille(), b.couleurs()) }
+    for b in ICONES_PLUS { SPicones[b.nom] = creerSprite(b.grille(), b.couleurs(), 2); SPiconesP[b.nom] = creerSprite(b.grille(), b.couleurs(), 1) }
 }
 
 /// haut d'un grand sprite, centré, pour les portraits des dialogues
@@ -358,4 +361,17 @@ func battreAiles(_ l: [String]) -> [String] {
     for y in 0..<(g.count - 1) { for x in 0..<w where x < a || x >= b { g[y][x] = g[y + 1][x] } }
     for x in 0..<w where x < a || x >= b { g[g.count - 1][x] = "." }
     return g.map { String($0) }
+}
+
+/// dessins écrits par les générateurs de maquette/ : une chaîne pour la palette, une pour les lignes
+extension DessinBrut {
+    func grille() -> [String] {
+        let l = lignes.split(separator: "\n").map { String($0) }, w = l.map { $0.count }.max() ?? 1
+        return l.map { $0.count < w ? $0 + String(repeating: ".", count: w - $0.count) : $0 }
+    }
+    func couleurs() -> [Character: String] {
+        var d: [Character: String] = [:]
+        for q in pal.split(separator: " ") where q.count > 2 { d[q.first!] = String(q.dropFirst(2)) }
+        return d
+    }
 }
