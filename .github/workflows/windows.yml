@@ -84,11 +84,11 @@ jobs:
           $env:PATH = "$outils;$moteur;$env:PATH"; $env:SDKROOT = "$sdk\"
           swift --version
           Write-Host '--- explorer'
-          Get-ChildItem $s -Depth 1 | ForEach-Object FullName
-          Get-ChildItem "$s\Platforms\*\*\Developer\SDKs" | ForEach-Object FullName
-          Get-ChildItem $s -Recurse -Directory -Filter swift_static | ForEach-Object { $_.FullName; Get-ChildItem "$($_.FullName)\windows" -File | ForEach-Object Name }
+          Get-ChildItem "$s\Platforms\*\*\Developer\SDKs\*" | ForEach-Object FullName
+          Get-ChildItem "$sdk\usr\lib\swift_static" -Recurse -File -Include *.lib, *.lnk, *.json | ForEach-Object { "$($_.Length) $($_.FullName.Substring($sdk.Length))" }
           Get-ChildItem $moteur | Format-Table Name, Length
-          Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC" | ForEach-Object FullName
+          Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC" -ErrorAction SilentlyContinue | ForEach-Object FullName
+          exit 0
 
       - name: Icône, manifeste et version
         working-directory: swift/outils/pc
@@ -103,6 +103,13 @@ jobs:
         run: |
           swift build -c release --product lunacrypt-pc -Xlinker "$PWD\outils\pc\lunacrypt.res"
           if ($LASTEXITCODE) { exit 1 }
+
+      - name: Essai de liaison statique
+        continue-on-error: true
+        working-directory: swift
+        run: |
+          swift build -c release --product lunacrypt-pc --static-swift-stdlib --scratch-path .build-statique -Xlinker "$PWD\outils\pc\lunacrypt.res"
+          Get-ChildItem .build-statique -Recurse -Filter lunacrypt-pc.exe | Format-List FullName, Length
 
       - uses: actions/download-artifact@v4
         with:
