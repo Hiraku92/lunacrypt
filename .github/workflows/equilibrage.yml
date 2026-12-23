@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -31,7 +31,7 @@ jobs:
       - name: Jouer
         run: |
           cd swift
-          bash outils/equilibrage.sh "$(swift build -c release --show-bin-path)/lunacrypt-outil" outils/parties.txt ../sortie ${{ matrix.part }} 8
+          bash outils/equilibrage.sh "$(swift build -c release --show-bin-path)/lunacrypt-outil" outils/parties.txt ../sortie ${{ matrix.part }} 12
       - uses: actions/upload-artifact@v4
         with:
           name: parties-${{ matrix.part }}

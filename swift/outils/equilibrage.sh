@@ -10,7 +10,7 @@ ARMES=(dagues arbalete faux orbe)
 grep -v '^#' "$2" | tail -n +2 | while read -r nom pv deg fin nb boss ref att plus; do
   env="VARIANTE=$nom REGLAGE_PV=$pv REGLAGE_DEG=$deg REGLAGE_DEGFIN=$fin REGLAGE_NB=$nb REGLAGE_BOSS=$boss"
   for g in $(seq 1 "$N"); do for ch in 0 1 2 3 4 5; do echo "$env|bot $ch 1 ${ARMES[$(((g + ch) % 4))]} $((g * 100 + ch)) $ref $att"; done; done
-  if [ -n "${plus:-}" ]; then for g in 1 2 3 4 5 6; do echo "$env|campagne $g $ref $att"; done; fi
+  if [ -n "${plus:-}" ]; then for g in 1 2 3 4; do echo "$env|campagne $g $ref $att"; done; fi
 done | awk -v p="$PART" -v n="$PARTS" 'NR % n == p' > "$SORTIE/travaux.txt"
 jouer() {
   local r="${1%%|*}" c="${1#*|}" v; v="${r%% *}"; v="${v#VARIANTE=}"

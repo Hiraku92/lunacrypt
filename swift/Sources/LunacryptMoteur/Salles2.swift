@@ -12,7 +12,7 @@ let ARTICLES: [Article] = [
             f: { _, p in p.enAttente += 1; ouvrirDon() }),
     Article(id: "vie", icone: "vitalite", nom: "CŒUR EN BOCAL", nomEn: "HEART IN A JAR", desc: "VIE MAXIMALE +10 %.", descEn: "MAX LIFE +10 %.", prix: 62,
             f: { h, _ in let g = Math.round(h.pvMax * 0.1); h.pvMax += g; h.pv += g; SFX.jouer("choix") }),
-    Article(id: "lune", icone: "lune", nom: "LUNE DE POCHE", nomEn: "POCKET MOON", desc: "JAUGE DE LUNE PLEINE, ET +20 % POUR LA SUITE.", descEn: "FULL MOON GAUGE, AND +20 % FROM NOW ON.", prix: 45,
+    Article(id: "lune", icone: "lune", nom: "LUNE DE POCHE", nomEn: "POCKET MOON", desc: "JAUGE DE LUNE PLEINE, PUIS +20 %.", descEn: "FULL MOON GAUGE, THEN +20 %.", prix: 45,
             f: { h, p in h.s.maree += 0.2; p.jauge = 1; p.jaugePrete = true; SFX.jouer("lunePrete") }),
     Article(id: "des", icone: "relance", nom: "DÉS PIPÉS", nomEn: "LOADED DICE", desc: "+2 RELANCES DE DONS.", descEn: "+2 SKILL REROLLS.", prix: 30,
             f: { _, p in p.relances += 2; SFX.jouer("choix") }),

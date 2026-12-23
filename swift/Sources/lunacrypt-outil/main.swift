@@ -118,6 +118,7 @@ case "images":
     demo("talents"); G.page = 1; avancer(1); capture("53-talents-destin")
     demo("serments"); G.page = 1; avancer(1); capture("54-serments-2")
     for id in ["loup", "lune", "masque"] { demo("bestiaire"); G.fiche = id; avancer(1); capture("55-bestiaire-" + id) }
+    sauve.armes = ARMES.map { $0.id }
     for (i, a) in ARMES.enumerated() { sauve.arme = a.id; demoSalle(1, 12, invincible: true, dons: ["double"]); avancer(3.2); capture("60-arme\(i)-" + a.id) }
     sauve.arme = "dagues"; sauve.pouvoirs = POUVOIRS.map { $0.id }
     for (i, p) in POUVOIRS.enumerated() { sauve.pouvoir = p.id; demoSalle(2, 22, invincible: true); avancer(2); G.partie!.jauge = 1; G.partie!.jaugePrete = true; avancer(0.1); capture("61-jauge\(i)"); declencherPouvoir(); avancer(0.35); capture("61-pouvoir\(i)-" + p.id) }
@@ -137,7 +138,7 @@ case "bot":
         preparer(talentsMonde(ch)); sauve.son = false; sauve.musique = false
         Math.semer(UInt64(graine + k)); phaseForcee = Math.random()
         for i in 0..<CHAPITRES.count { sauve.mondes![i].vu = true; sauve.mondes![i].fini = i < ch }
-        sauve.armes = ARMES.map { $0.id }; sauve.arme = arme; sauve.pouvoirs = POUVOIRS.map { $0.id }; sauve.pouvoir = sauve.pouvoirs[k % sauve.pouvoirs.count]
+        sauve.armes = ARMES.map { $0.id }; sauve.arme = arme; sauve.pouvoirs = POUVOIRS.map { $0.id }; sauve.pouvoir = sauve.pouvoirs[(graine / 100 + graine + k) % sauve.pouvoirs.count]
         nouvellePartie(ModePartie(ch: ch)); G.scene = "jeu"
         let r = jouerPartie(profil)
         print(json(r, ["variante": ProcessInfo.processInfo.environment["VARIANTE"] ?? "", "arme": arme, "pouvoir": sauve.pouvoir, "graine": graine + k]))
@@ -152,7 +153,7 @@ case "campagne":
     var essais = 0, heures = 0.0
     for ch in 0..<CHAPITRES.count {
         var n = 0, duree = 0.0
-        while !sauve.mondes![ch].fini && n < 60 {
+        while !sauve.mondes![ch].fini && n < 25 {
             n += 1; phaseForcee = Math.random()
             nouvellePartie(ModePartie(ch: ch)); if G.scene != "don" { G.scene = "jeu" }
             let r = jouerPartie(profil); duree += r.duree

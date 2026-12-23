@@ -110,10 +110,10 @@ final class Joueur {
             return false
         }
         let ici = tirable(h.x, h.y)
-        if !ici || ennui > 6, let p = proche, let c = chemin((max(0, min(AW - 1, Int(p.x / Double(TUILE)))), max(0, min(AH - 1, Int(p.y / Double(TUILE)))))) {
+        if !ici || ennui > 12, let p = proche, let c = chemin((max(0, min(AW - 1, Int(p.x / Double(TUILE)))), max(0, min(AH - 1, Int(p.y / Double(TUILE)))))) {
             vers = (Double(c.0 * TUILE + 5) - h.x, Double(c.1 * TUILE + 5) - h.y)
         }
-        if ennui > 14 { let a = Double((graine / 7919 / 12) % 8) * Math.PI / 4; vers = (Math.cos(a) * 20, Math.sin(a) * 20) }
+        if ennui > 17 { let a = Double((graine / 7919 / 12) % 8) * Math.PI / 4; vers = (Math.cos(a) * 20, Math.sin(a) * 20) }
         var mieux = -1e9, choix = (0.0, 0.0)
         for k in 0..<9 {
             let dx = k == 0 ? 0.0 : Math.cos(Double(k) * Math.PI / 4), dy = k == 0 ? 0.0 : Math.sin(Double(k) * Math.PI / 4)
@@ -127,10 +127,10 @@ final class Joueur {
             h.x = x0; h.y = y0
             if k > 0 && Math.hypot(x - x0, y - y0) < 6 { s -= 4 }       // bloqué par un mur
             // rester sur place attaque ; bouger ne sert qu'à éviter ou à se placer
-            if k == 0 { s += ennui > 6 ? -2 : (ici ? 3 : -1) } else { s += tirable(x, y) ? (ici ? 0.4 : 1.8) : 0 }
-            if let v = vers, k > 0 { let l = Math.max(1, Math.hypot(v.0, v.1)); s += (ennui > 6 ? 4 : 2.2) * (v.0 * dx + v.1 * dy) / l }
+            if k == 0 { s += ici ? 3 + Math.min(7, Math.max(0, ennui - 3)) : -1 }      // l'impatience le fait tenter sa chance else { s += tirable(x, y) ? (ici ? 0.4 : 1.8) : 0 }
+            if let v = vers, k > 0 { let l = Math.max(1, Math.hypot(v.0, v.1)); s += (ennui > 12 ? 4 : 2.2) * (v.0 * dx + v.1 * dy) / l }
             // garder ses distances, éviter les coins
-            if let p = proche { let d = Math.hypot(p.x - x, p.y - y), voulu = ennui > 6 ? 20.0 : (faux ? 34.0 + p.r : 62); if d < voulu { s -= (voulu - d) * 0.045 } }
+            if let p = proche { let d = Math.hypot(p.x - x, p.y - y), voulu = ennui > 12 ? 20.0 : (faux ? 34.0 + p.r : 62); if d < voulu { s -= (voulu - d) * 0.045 } }
             let bord = Math.min(Math.min(x, Double(ARW) - x), Math.min(y, Double(ARH) - y)); if bord < 16 { s -= (16 - bord) * 0.07 }
             if k > 0 && dx * dir.0 + dy * dir.1 > 0.7 { s += 0.35 }      // garde son élan
             if s > mieux { mieux = s; choix = (dx, dy) }
@@ -251,7 +251,7 @@ func json(_ r: Resultat, _ plus: [String: Any] = [:]) -> String {
 
 /// talents plausibles d'un joueur qui arrive dans ce monde
 func talentsMonde(_ ch: Int) -> [String: Int] {
-    let part = [0.0, 0.25, 0.45, 0.65, 0.8, 0.95][ch]
+    let part = [0.0, 0.18, 0.3, 0.45, 0.58, 0.7][ch]
     var t: [String: Int] = [:]
     for x in TALENTS { let n = Int(Math.round(Double(x.max) * part)); if n > 0 { t[x.id] = n } }
     return t

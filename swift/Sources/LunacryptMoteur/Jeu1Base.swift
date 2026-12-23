@@ -92,7 +92,8 @@ let TALENTS: [Talent] = [
     Talent(id: "premier", icone: "premier", nom: "GRIMOIRE", nomEn: "GRIMOIRE", max: 1, base: 250, fr: { _ in "UN DON DÈS LE DÉPART" }, en: { _ in "A SKILL RIGHT AT THE START" }),
 ]
 func nivTalent(_ id: String) -> Int { sauve.talents[id] ?? 0 }
-func coutTalent(_ t: Talent) -> Int { t.base * (nivTalent(t.id) + 1) }
+/// chaque niveau coûte de plus en plus cher : 1, 3, 6, 10… fois le prix de base
+func coutTalent(_ t: Talent) -> Int { let n = nivTalent(t.id); return t.base * (n + 1) * (n + 2) / 2 }
 func talentAchetable() -> Bool { TALENTS.contains { nivTalent($0.id) < $0.max && sauve.ames >= coutTalent($0) } }
 func acheterTalent(_ t: Talent) {
     let n = nivTalent(t.id)
@@ -352,7 +353,7 @@ let NOMS_CHAMPIONS: [String: (String, String)] = [
 ]
 func nomChampion(_ t: String) -> String { let n = NOMS_CHAMPIONS[t] ?? NOMS_CHAMPIONS_PLUS[t] ?? ("CHAMPION", "CHAMPION"); return L(n.0, n.1) }
 /// vie et dégâts des ennemis selon le monde : la pente s'adoucit, ce sont les ennemis eux-mêmes qui deviennent plus retors
-let PV_MONDE: [Double] = [1, 1.32, 1.62, 1.85, 2.08, 2.32], DEG_MONDE: [Double] = [1, 1.14, 1.27, 1.38, 1.48, 1.58]
+let PV_MONDE: [Double] = [1, 1.2, 1.7, 1.95, 2.05, 2.25], DEG_MONDE: [Double] = [1, 1.03, 1.38, 1.44, 1.42, 1.5]
 /// réglages d'ensemble, comparés par les mesures du joueur automatique (outil : variables REGLAGE_…)
 struct Reglages { var pv = 1.0, deg = 1.0, degFin = 0.0, nb = 0.0, boss = 1.0 }
 var REGLAGES = Reglages()

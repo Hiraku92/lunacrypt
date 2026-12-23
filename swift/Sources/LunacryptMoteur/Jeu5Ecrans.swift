@@ -6,9 +6,14 @@ func dessinerDon() {
     let p = G.partie!, t0 = G.t - G.offresT
     voile(Math.min(0.82, G.sceneT * 4))
     let w = Double(min(LW - 28, 134)), x = Math.floor((Double(LW) - w) / 2)
+    // une fusion rappelle les deux dons dont elle vient (sur deux lignes si les noms sont longs)
+    func origine(_ d: Don) -> [String] {
+        guard d.rare == 3, let f = FUSIONS.first(where: { $0.don.id == d.id }) else { return [] }
+        return couper([f.a, f.b].compactMap { donDe($0) }.map { nomDon($0) }.joined(separator: " + "), Int(w) - 10)
+    }
     let cartes = G.offres.map { d -> (d: Don, lignes: [String], h: Double) in
         let lignes = couper(descDon(d), Int(w) - 38)
-        return (d, lignes, Math.max(36, Double(23 + lignes.count * 9)) + (d.rare == 3 || amorceFusion(d.id, p) != nil ? 9 : 0))
+        return (d, lignes, Math.max(36, Double(23 + lignes.count * 9)) + Double(9 * (d.rare == 3 ? origine(d).count : (amorceFusion(d.id, p) != nil ? 1 : 0))))
     }
     let total = cartes.reduce(0.0) { $0 + $1.h + 5 } + 4 + 16
     var y = Math.max(Double(ST + 64), Math.round((Double(LH) - total) / 2 + 14))
@@ -33,9 +38,9 @@ func dessinerDon() {
             for (k, l) in lignes.enumerated() { texte(ctx, l, x + 36, yy + 14 + Double(k * 9), "#c9c3e0", 1, "g", nil) }
             // une fusion, ou le premier pas vers une fusion
             let yb = yy + 15 + Double(lignes.count * 9)
-            if d.rare == 3, let f = FUSIONS.first(where: { $0.don.id == d.id }) {
-                texte(ctx, [f.a, f.b].compactMap { donDe($0) }.map { nomDon($0) }.joined(separator: " + "), x + w / 2, yy + h - 9, "#ffd27a", 1, "c", nil)
-            } else if let f = amorceFusion(d.id, p) { texte(ctx, "FUSION : " + nomDon(f.don), x + 36, yb, "#ffd27a", 1, "g", nil) }
+            let de = origine(d)
+            for (k, l) in de.enumerated() { texte(ctx, l, x + w / 2, yy + h - 1 - Double((de.count - k) * 9), "#ffd27a", 1, "c", nil) }
+            if d.rare != 3, let f = amorceFusion(d.id, p) { texte(ctx, "FUSION : " + nomDon(f.don), x + 36, yb, "#ffd27a", 1, "g", nil) }
         }, t0, "x", i % 2 != 0 ? -1 : 1)
         G.ui.append(ZoneUi(x: x, y: y, w: w, h: h, fn: { choisirDon(d) }, cle: cle))
         y += h + 5

@@ -225,9 +225,9 @@ func dessinerArmurerie() {
             ctx.drawImage(ic.n, Math.round(x + 19 - Double(ic.w) / 2), Math.round(yy + 20 - Double(ic.h) / 2) + (pris ? flotte(3, 1.5) : 0)); ctx.restore()
             texte(ctx, a.nom, x + 38, yy + 4, "#ffffff", 1)
             for (k, l) in couper(a.desc, Int(w) - 42).prefix(4).enumerated() { texte(ctx, l, x + 38, yy + 14 + Double(k * 9), "#c9c3e0", 1, "g", nil) }
-            if pris { texte(ctx, L("PRISE", "ON"), x + 19, yy + 42, "#ffe08a", 1, "c") }
-            else if aMoi { texte(ctx, L("À TOI", "OWNED"), x + 19, yy + 42, "#8a84ac", 1, "c", nil) }
-            else { prixAmes(a.prix, x + 32, yy + 42, ok, refusDe(a.id)) }
+            if pris { texte(ctx, L("PRISE", "ON"), x + w - 5, yy + 4, "#ffe08a", 1, "d") }
+            else if aMoi { texte(ctx, L("À TOI", "OWNED"), x + w - 5, yy + 4, "#8a84ac", 1, "d", nil) }
+            else { prixAmes(a.prix, x + w - 5, yy + 4, ok, refusDe(a.id)) }
         }, G.sceneT, "x", i % 2 != 0 ? -1 : 1)
         G.ui.append(ZoneUi(x: x, y: y, w: w, h: hc, fn: { if armes { acheterOuEquiper(a.id, a.prix, \.armes, \.arme) } else { acheterOuEquiper(a.id, a.prix, \.pouvoirs, \.pouvoir) } }, cle: cle))
         y += hc + 4
