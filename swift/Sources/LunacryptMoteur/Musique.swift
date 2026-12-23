@@ -68,15 +68,19 @@ public final class Musique {
         if let i = demandes.firstIndex(of: nom) { demandes.remove(at: i) }
     }
 
-    /// le moteur a changé de fréquence d'échantillonnage : on rééchantillonne ce qui est déjà chargé
+    /// le moteur a changé de fréquence d'échantillonnage : ce qui était chargé sera redemandé à l'hôte
     func adapter(_ frequence: Double) {
-        verrouTampons.lock()
-        let liste = tampons
-        verrouTampons.unlock()
-        for (nom, t) in liste where t.frequence != frequence {
-            let n = TamponMusique.depuis(UnsafePointer(t.donnees), images: t.images, de: t.frequence, vers: frequence)
-            ranger(nom, n)
-        }
+        verrouTampons.lock(); defer { verrouTampons.unlock() }
+        for (nom, t) in tampons where t.frequence != frequence { tampons[nom] = nil }
+    }
+
+    /// une piste pèse 25 à 30 Mo : on ne garde que celles de l'endroit où l'on est.
+    /// Les autres restent tenues quelques secondes, le temps du fondu, pour être libérées ici et jamais dans le fil audio.
+    var aLiberer: [(t: TamponMusique, quand: Double)] = []
+    func faireLeMenage(_ garder: [String]) {
+        aLiberer.removeAll { $0.quand < G.t }
+        verrouTampons.lock(); defer { verrouTampons.unlock() }
+        for (nom, t) in tampons where !garder.contains(nom) { aLiberer.append((t, G.t + 4)); tampons[nom] = nil }
     }
 
     // ---- lecture
@@ -109,6 +113,7 @@ public final class Musique {
             }
         } else if G.partie == nil && !["jeu", "don", "pause", "fin"].contains(sc) { voulue = pisteMenus }
         if let v = voulue { charger(v) }
+        faireLeMenage([voulue, actuelle, G.partie.flatMap { pistes[Int($0.ch)] }, G.partie != nil ? pisteBoss : nil].compactMap { $0 })
         if voulue != actuelle {
             if let v = voulue, tampon(v) == nil { if aSource { arreter(0.8) }; return }
             arreter(actuelle != nil ? 1.2 : 0)

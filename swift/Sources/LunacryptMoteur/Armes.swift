@@ -10,7 +10,7 @@ struct Arme {
 }
 let ARMES: [Arme] = [
     Arme(id: "dagues", nom: "DAGUES", nomEn: "DAGGERS", desc: "RAPIDES ET SÛRES. ELLES S'ACCORDENT AVEC TOUS LES DONS.", descEn: "FAST AND RELIABLE. THEY WORK WITH EVERY SKILL.", icone: "armeDagues", prix: 0,
-         k: 1, cadence: 1, v: 175, vie: 2.2, rayon: 3, portee: 1e9),
+         k: 1.1, cadence: 1, v: 175, vie: 2.2, rayon: 3, portee: 1e9),
     Arme(id: "arbalete", nom: "ARBALÈTE", nomEn: "CROSSBOW", desc: "LENTE MAIS TERRIBLE : UN CARREAU TRAVERSE TOUTE LA FILE.", descEn: "SLOW BUT DEADLY: ONE BOLT GOES THROUGH THE WHOLE LINE.", icone: "armeArbalete", prix: 300,
          k: 2.25, cadence: 0.5, v: 270, vie: 1.6, rayon: 3.5, portee: 1e9, perce: true),
     Arme(id: "faux", nom: "FAUX", nomEn: "SCYTHE", desc: "COURTE PORTÉE, LARGE COUP. ELLE FAUCHE AUSSI LES TIRS.", descEn: "SHORT RANGE, WIDE SWING. IT ALSO CUTS SHOTS DOWN.", icone: "armeFaux", prix: 450,

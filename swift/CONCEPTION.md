@@ -1,7 +1,7 @@
 # Lunacrypt : la grande mise à jour (bêta 0.20)
 
 La version Swift devient la seule référence (le JS de `jeu/` ne reçoit plus de contenu).
-Tout se compile et se teste sur GitHub Actions ; rien de lourd sur le PC de Benjamin.
+Tout se compile et se teste sur GitHub Actions ; rien de lourd sur le PC.
 
 ## L'idée qui rend le jeu différent d'Archero : la lune
 

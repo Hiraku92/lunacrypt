@@ -22,7 +22,7 @@ let PHASES: [Phase] = [
     Phase(nom: "PREMIER CROISSANT", nomEn: "WAXING CRESCENT", effet: "+5 % DE VITESSE", effetEn: "+5 % SPEED"),
     Phase(nom: "PREMIER QUARTIER", nomEn: "FIRST QUARTER", effet: "+5 % DE CADENCE", effetEn: "+5 % ATTACK SPEED"),
     Phase(nom: "LUNE GIBBEUSE", nomEn: "WAXING GIBBOUS", effet: "JAUGE DE LUNE +25 %", effetEn: "MOON GAUGE +25 %"),
-    Phase(nom: "PLEINE LUNE", nomEn: "FULL MOON", effet: "ÂMES X1,5 · ENNEMIS VIFS", effetEn: "SOULS X1.5 · FASTER FOES"),
+    Phase(nom: "PLEINE LUNE", nomEn: "FULL MOON", effet: "ÂMES X1,5 · ENNEMIS VIFS", effetEn: "SOULS X1.5, FAST FOES"),
     Phase(nom: "LUNE GIBBEUSE", nomEn: "WANING GIBBOUS", effet: "+6 % DE VIE MAXIMALE", effetEn: "+6 % MAX LIFE"),
     Phase(nom: "DERNIER QUARTIER", nomEn: "LAST QUARTER", effet: "+5 % DE DÉGÂTS", effetEn: "+5 % DAMAGE"),
     Phase(nom: "DERNIER CROISSANT", nomEn: "WANING CRESCENT", effet: "+1 RELANCE DE DONS", effetEn: "+1 SKILL REROLL"),
@@ -96,7 +96,7 @@ func declencherPouvoir() {
     case "eclipse": G.eclipseT = 4
     case "maree": G.mareeT = 0.9; G.mareeY = 0; G.mareeTouches = []
     case "rousse": G.rousseT = 6
-    default: G.croissantT = 3.4; G.croissantA = 0
+    default: G.croissantT = 4; G.croissantA = 0
     }
 }
 func majPouvoirs(_ dt: Double) {
@@ -202,7 +202,7 @@ func dessinerBoutonLune() {
     }
     ctx.globalAlpha = 1
     if actif {
-        let reste = Math.max(G.croissantT / 3.4, Math.max(G.eclipseT / 4, G.rousseT / 6))
+        let reste = Math.max(G.croissantT / 4, Math.max(G.eclipseT / 4, G.rousseT / 6))
         barre(cx - 10, cy - r - 7, 20, reste, "#9ac4ff")
     }
 }

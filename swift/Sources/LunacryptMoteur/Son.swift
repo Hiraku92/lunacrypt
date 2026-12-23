@@ -313,9 +313,11 @@ struct CompresseurSon {
 
 /// musique décodée (stéréo entrelacée, à la fréquence du moteur), en lecture seule une fois créée
 final class TamponMusique {
-    let donnees: UnsafeMutablePointer<Float>
+    /// 16 bits par échantillon : moitié moins de mémoire qu'en flottants, sans différence audible
+    let donnees: UnsafeMutablePointer<Int16>
     let images: Int
     let frequence: Double
+    @inline(__always) static func bits(_ x: Float) -> Int16 { Int16(Swift.max(-32767, Swift.min(32767, x * 32767))) }
     init(images: Int, frequence: Double) {
         self.images = Swift.max(1, images)
         self.frequence = frequence
@@ -328,7 +330,7 @@ final class TamponMusique {
     static func depuis(_ src: UnsafePointer<Float>, images n: Int, de: Double, vers: Double) -> TamponMusique {
         if de == vers || n < 2 {
             let t = TamponMusique(images: n, frequence: vers)
-            for i in 0..<(n * 2) { t.donnees[i] = src[i] }
+            for i in 0..<(n * 2) { t.donnees[i] = bits(src[i]) }
             return t
         }
         let m = Swift.max(1, Int((Double(n) * vers / de).rounded()))
@@ -339,8 +341,8 @@ final class TamponMusique {
             let i = Int(pos)
             let fr = Float(pos - Double(i))
             let i2 = i + 1 >= n ? 0 : i + 1
-            t.donnees[2 * k] = src[2 * i] + (src[2 * i2] - src[2 * i]) * fr
-            t.donnees[2 * k + 1] = src[2 * i + 1] + (src[2 * i2 + 1] - src[2 * i + 1]) * fr
+            t.donnees[2 * k] = bits(src[2 * i] + (src[2 * i2] - src[2 * i]) * fr)
+            t.donnees[2 * k + 1] = bits(src[2 * i + 1] + (src[2 * i2 + 1] - src[2 * i + 1]) * fr)
         }
         return t
     }
@@ -608,8 +610,8 @@ final class MoteurAudio {
                     m.restant -= 1
                     if m.restant <= 0 { m.mode = 0; break }
                 }
-                musG[j] += Double(p[2 * m.pos]) * gg
-                musD[j] += Double(p[2 * m.pos + 1]) * gg
+                musG[j] += Double(p[2 * m.pos]) * gg / 32767
+                musD[j] += Double(p[2 * m.pos + 1]) * gg / 32767
                 m.pos += 1
                 if m.pos >= n { m.pos = 0 }
             }

@@ -121,4 +121,67 @@ final class PartieTests: XCTestCase {
         XCTAssertGreaterThan(vus, 100)
         XCTAssertTrue(coinces.isEmpty, "coincés : \(coinces) sur \(vus)")
     }
+
+    /// une pause pendant le passage d'une porte doit rester lisible
+    func testPausePendantLaPorte() {
+        demoSalle(0, 8, invincible: true)
+        for _ in 0..<60 { _ = image(1.0 / 60) }
+        G.voile = 1; G.scene = "pause"
+        for _ in 0..<40 { _ = image(1.0 / 60) }
+        var clairs = 0
+        for y in 0..<ctx.height { for x in 0..<ctx.width { let p = ctx.pixel(x, y); if Int(p.0) + Int(p.1) + Int(p.2) > 450 { clairs += 1 } } }
+        XCTAssertGreaterThan(clairs, 200, "écran de pause noir")
+    }
+    /// en changeant d'endroit, les musiques devenues inutiles quittent la mémoire
+    func testMusiquesLiberees() {
+        demarrerAudio(frequence: 44100)
+        var sortie = [Float](repeating: 0, count: 2048)
+        func donner() { for n in MUSIQUE.aCharger() { chargerMusique(n, echantillons: [Float](repeating: 0.5, count: 88200), frequence: 44100) } }
+        func vivre(_ s: Double) { for _ in 0..<Int(s * 60) { _ = image(1.0 / 60); donner(); remplirAudio(&sortie, images: 735) } }
+        for ch in 0..<6 { demoSalle(ch, 8, invincible: true); vivre(1); XCTAssertNotNil(MUSIQUE.tampon("monde\(ch + 1)"), "monde \(ch + 1) sans musique") }
+        demoSalle(0, 50, invincible: true); vivre(6)
+        XCTAssertEqual(Set(MUSIQUE.tampons.keys), ["monde1", "boss"])
+        XCTAssertEqual(MUSIQUE.actuelle, "boss")
+        XCTAssertTrue(MUSIQUE.aLiberer.isEmpty)
+        XCTAssertGreaterThan(sortie.map { Swift.abs($0) }.max()!, 0.01, "musique muette")
+    }
+
+    /// les chemins rapides du dessin donnent les mêmes pixels que la formule générale (à un niveau près)
+    func testDessinFidele() {
+        func alea(_ a: Int, _ b: Int) -> Int { a + Int(Math.random() * Double(b - a)) }
+        let W = 40, H = 30
+        for tour in 0..<400 {
+            let t = Toile(W, H)
+            var fond = [UInt8](repeating: 0, count: W * H * 4)
+            for i in 0..<(W * H) { for k in 0..<3 { fond[i * 4 + k] = UInt8(alea(0, 256)) }; fond[i * 4 + 3] = tour % 5 == 0 ? UInt8(alea(0, 256)) : 255 }
+            t.putImageData(fond, W, H)
+            let w = alea(1, 25), h = alea(1, 25), s = Toile(w, h)
+            var img = [UInt8](repeating: 0, count: w * h * 4)
+            for i in 0..<(w * h) { for k in 0..<3 { img[i * 4 + k] = UInt8(alea(0, 256)) }; img[i * 4 + 3] = [0, 255, 255, UInt8(alea(0, 256))][alea(0, 4)] }
+            s.putImageData(img, w, h)
+            let alpha = tour % 3 == 0 ? 1 : Math.random(), entier = tour % 2 == 0
+            let dx = Double(alea(-20, 40)) + (entier ? 0 : Math.random()), dy = Double(alea(-20, 30)) + (entier ? 0 : Math.random())
+            t.globalAlpha = alpha
+            let image = tour % 4 != 3
+            if image { t.drawImage(s, dx, dy) } else { t.fillStyle = "#c04a7f"; t.fillRect(dx, dy, Double(w), Double(h)) }
+            for y in 0..<H {
+                for x in 0..<W {
+                    var c = (0.0, 0.0, 0.0), a = 0.0
+                    if image {
+                        let u = Int(floor(Double(x) + 0.5 - dx)), v = Int(floor(Double(y) + 0.5 - dy))
+                        if u >= 0 && v >= 0 && u < w && v < h { let p = s.pixel(u, v); c = (Double(p.0), Double(p.1), Double(p.2)); a = Double(p.3) / 255 * alpha }
+                    } else {
+                        let cx = min(Double(x + 1), dx + Double(w)) - max(Double(x), dx), cy = min(Double(y + 1), dy + Double(h)) - max(Double(y), dy)
+                        c = (192, 74, 127); a = cx > 0 && cy > 0 ? cx * cy * alpha : 0
+                    }
+                    let f = (Double(fond[(y * W + x) * 4]), Double(fond[(y * W + x) * 4 + 1]), Double(fond[(y * W + x) * 4 + 2])), fa = Double(fond[(y * W + x) * 4 + 3]) / 255
+                    let oa = a + fa * (1 - a), p = t.pixel(x, y)
+                    if oa < 0.02 { continue }
+                    let k = fa * (1 - a)
+                    let ecart = max(abs(Double(p.0) - (c.0 * a + f.0 * k) / oa), abs(Double(p.1) - (c.1 * a + f.1 * k) / oa), abs(Double(p.2) - (c.2 * a + f.2 * k) / oa), abs(Double(p.3) - oa * 255))
+                    if ecart > 1.01 { XCTFail("tour \(tour), pixel \(x),\(y) : écart \(ecart)"); return }
+                }
+            }
+        }
+    }
 }

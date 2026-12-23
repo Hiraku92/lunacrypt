@@ -212,6 +212,7 @@ func dessiner() {
         dessinerTuto()
         dessinerJoystick()
         dessinerBoutonLune()
+        if G.voile > 0 { voile(G.voile) }      // passage de porte : sous les menus, sinon une pause à ce moment-là restait noire
         if sc == "don" { G.ui = []; dessinerDon() }
         else if sc == "pause" { G.ui = []; dessinerPause() }
         else if sc == "fin" { G.ui = []; dessinerFin() }
@@ -219,7 +220,6 @@ func dessiner() {
         else if sc == "sanctuaire" { G.ui = []; dessinerSanctuaire() }
         else if sc == "boutique" { G.ui = []; dessinerBoutique() }
         else if sc == "pacte" { G.ui = []; dessinerPacte() }
-        if G.voile > 0 { voile(G.voile) }
     }
     dessinerToast()
 }

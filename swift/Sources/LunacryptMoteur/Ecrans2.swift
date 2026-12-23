@@ -225,7 +225,7 @@ func dessinerArmurerie() {
             ctx.drawImage(ic.n, Math.round(x + 19 - Double(ic.w) / 2), Math.round(yy + 20 - Double(ic.h) / 2) + (pris ? flotte(3, 1.5) : 0)); ctx.restore()
             texte(ctx, a.nom, x + 38, yy + 4, "#ffffff", 1)
             for (k, l) in couper(a.desc, Int(w) - 42).prefix(4).enumerated() { texte(ctx, l, x + 38, yy + 14 + Double(k * 9), "#c9c3e0", 1, "g", nil) }
-            if pris { texte(ctx, L("PRISE", "ON"), x + w - 5, yy + 4, "#ffe08a", 1, "d") }
+            if pris { texte(ctx, L(armes ? "EN MAIN" : "CHOISI", "ON"), x + w - 5, yy + 4, "#ffe08a", 1, "d") }
             else if aMoi { texte(ctx, L("À TOI", "OWNED"), x + w - 5, yy + 4, "#8a84ac", 1, "d", nil) }
             else { prixAmes(a.prix, x + w - 5, yy + 4, ok, refusDe(a.id)) }
         }, G.sceneT, "x", i % 2 != 0 ? -1 : 1)
