@@ -1,14 +1,10 @@
-name: Moteur (tests, captures, équilibrage)
+name: Moteur (tests, captures)
 
 # Banc d'essai du moteur Swift sous Linux : rapide, gratuit, rien à installer sur le PC.
 on:
   push:
     paths: ['swift/**', '.github/workflows/moteur.yml']
   workflow_dispatch:
-    inputs:
-      parties:
-        description: "Parties par monde pour l'équilibrage"
-        default: "0"
 
 concurrency:
   group: moteur-${{ github.ref }}
@@ -49,14 +45,6 @@ jobs:
           echo "== tests (code $T)"; grep -vE "^\[[0-9]+/[0-9]+\] (Testing|Compiling)" ../tests.log | tail -60
           cp ../tests.log ../images.log ../sortie/
           [ $T -eq 0 ] && [ $I -eq 0 ]
-
-      - name: Équilibrage
-        run: |
-          cd swift
-          OUTIL=$(swift build -c release --show-bin-path)/lunacrypt-outil
-          $OUTIL aide
-          N=${{ inputs.parties || '0' }}
-          if [ "$N" != "0" ]; then timeout 1800 bash outils/equilibrage.sh "$OUTIL" "$N" ../sortie || true; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
