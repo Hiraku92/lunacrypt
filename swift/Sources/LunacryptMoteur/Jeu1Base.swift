@@ -353,9 +353,9 @@ let NOMS_CHAMPIONS: [String: (String, String)] = [
 ]
 func nomChampion(_ t: String) -> String { let n = NOMS_CHAMPIONS[t] ?? NOMS_CHAMPIONS_PLUS[t] ?? ("CHAMPION", "CHAMPION"); return L(n.0, n.1) }
 /// vie et dégâts des ennemis selon le monde : la pente s'adoucit, ce sont les ennemis eux-mêmes qui deviennent plus retors
-let PV_MONDE: [Double] = [1, 1.2, 1.7, 1.95, 2.05, 2.25], DEG_MONDE: [Double] = [1, 1.03, 1.38, 1.44, 1.42, 1.5]
+let PV_MONDE: [Double] = [1, 1.2, 1.7, 1.95, 1.95, 2.25], DEG_MONDE: [Double] = [1, 1.0, 1.42, 1.44, 1.32, 1.52]
 /// réglages d'ensemble, comparés par les mesures du joueur automatique (outil : variables REGLAGE_…)
-struct Reglages { var pv = 1.0, deg = 1.0, degFin = 0.0, nb = 0.0, boss = 1.0 }
+struct Reglages { var pv = 1.3, deg = 1.7, degFin = 1.0, nb = 2.0, boss = 2.1 }
 var REGLAGES = Reglages()
 func multPv() -> Double { let p = G.partie!, d = difficulte(); return 1.1 * REGLAGES.pv * PV_MONDE[p.quotidien ? 1 : p.ch] * (1 + 3 * d + 1.6 * d * d) * (1 + 0.2 * Double(p.noires)) }
 func degE(_ b: Double) -> Double { let p = G.partie!; return Math.round(b * 1.05 * REGLAGES.deg * DEG_MONDE[p.quotidien ? 1 : p.ch] * (1 + (1.6 + REGLAGES.degFin) * difficulte()) * (1 + 0.12 * Double(p.noires))) }
@@ -426,7 +426,7 @@ func peupler(_ r: () -> Double, _ part: Double) {
     n = max(2, Int(Math.round(Double(n) * part * (epreuve ? 0.75 : (G.vagues > 0 ? 0.8 : 1)))))
     // pas plus de deux statues, ronceuses ou choristes, et un seul acolyte par vague : la salle doit rester lisible
     var comptes: [String: Int] = [:]
-    let limites = ["gargouille": 2, "ronceuse": 3, "choriste": 2, "acolyte": 1, "oeil": 3, "golem": 2, "comete": 3]
+    let limites = ["gargouille": 2, "ronceuse": 3, "choriste": 2, "acolyte": 1, "oeil": 3, "golem": 2, "comete": 3, "corbeau": 4, "noye": 4]
     for _ in 0..<n {
         var type = liste[Int(Math.floor(r() * Double(liste.count)))]
         if let lim = limites[type], (comptes[type] ?? 0) >= lim { type = types.first { limites[$0] == nil } ?? types.first { (comptes[$0] ?? 0) < (limites[$0] ?? 99) } ?? type }

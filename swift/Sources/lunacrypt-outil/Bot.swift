@@ -159,7 +159,7 @@ final class Joueur {
         if G.nettoyee { inp.actif = false; return }
         if p.jaugePrete && !p.tuto && (G.ennemis.contains { $0.boss || $0.elite || $0.champion } || G.ennemis.count >= 4 || h.pv < h.pvMax * 0.4) { declencherPouvoir() }
         let pvs = G.ennemis.reduce(0) { $0 + $1.pv }
-        if pvs != pvVus { if pvs < pvVus { ennui = 0 }; pvVus = pvs }
+        if pvs != pvVus { if pvs < pvVus { ennui = Math.max(0, ennui - 1.5) }; pvVus = pvs }
         ennui += 1.0 / 60
         if ennui > 20 { ennui = 7 }
         dans -= 1

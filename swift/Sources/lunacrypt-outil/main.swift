@@ -139,7 +139,7 @@ case "bot":
         preparer(talentsMonde(ch)); sauve.son = false; sauve.musique = false
         Math.semer(UInt64(graine + k)); phaseForcee = Math.random()
         for i in 0..<CHAPITRES.count { sauve.mondes![i].vu = true; sauve.mondes![i].fini = i < ch }
-        sauve.armes = ARMES.map { $0.id }; sauve.arme = arme; sauve.pouvoirs = POUVOIRS.map { $0.id }; sauve.pouvoir = sauve.pouvoirs[(graine / 100 + graine + k) % sauve.pouvoirs.count]
+        sauve.armes = ARMES.map { $0.id }; sauve.arme = arme; sauve.pouvoirs = POUVOIRS.map { $0.id }; sauve.pouvoir = sauve.pouvoirs[(graine / 400 + graine % 100 + k) % sauve.pouvoirs.count]
         nouvellePartie(ModePartie(ch: ch)); G.scene = "jeu"
         let r = jouerPartie(profil)
         print(json(r, ["variante": ProcessInfo.processInfo.environment["VARIANTE"] ?? "", "arme": arme, "pouvoir": sauve.pouvoir, "graine": graine + k]))
