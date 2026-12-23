@@ -177,15 +177,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Lunacrypt-windows
+          path: paquet
       - name: Publier dans la version « windows »
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          zip -qr9 Lunacrypt-windows.zip Lunacrypt
+          (cd paquet && zip -qr9 ../Lunacrypt-windows.zip Lunacrypt)
+          { echo "Dézippe le dossier et lance Lunacrypt.exe : rien à installer."; echo; cat swift/outils/nouveautes.md; echo; echo "Compilée depuis ${GITHUB_SHA::7}."; } > notes.md
           gh release delete windows -y --cleanup-tag || true
           gh release create windows Lunacrypt-windows.zip --target "$GITHUB_SHA" --prerelease --title "Lunacrypt pour Windows (bêta)" \
-            --notes "Compilée depuis ${GITHUB_SHA::7}. Dézippe le dossier et lance Lunacrypt.exe : rien à installer."
+            --notes-file notes.md
