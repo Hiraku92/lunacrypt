@@ -92,4 +92,33 @@ final class PartieTests: XCTestCase {
         for a in PACTES { XCTAssertNotNil(SPicones[a.icone], a.icone) }
         for s in ["portraitDame", "portraitDiva", "portraitLune", "bossDame", "bossDamePlus", "bossDiva", "bossLune0", "bossLune4b", "colporteur", "autelMaudit", "coffre", "coffreOuvert", "masque"] where s != "bossDamePlus" { XCTAssertNotNil(SP[s], s) }
     }
+
+    /// aucun ennemi qui marche ne reste coincé contre un bloc
+    func testEnnemisJamaisCoinces() {
+        func avancerTest(_ s: Double) { for _ in 0..<Int(s * 60) { if G.scene != "jeu" { G.scene = "jeu" }; inp.actif = false; maj(1.0 / 60) } }
+        let marcheurs: Set<String> = ["squelette", "chevalier", "loup", "araignee", "epouvantail", "golem"]
+        var coinces: [String: Int] = [:], vus = 0
+        for ch in 0..<6 {
+            for salle in stride(from: 2, to: 50, by: 2) {
+                Math.semer(UInt64(ch * 100 + salle))
+                demoSalle(ch, salle, invincible: true)
+                if G.typeSalle != "normale" { continue }
+                avancerTest(1.5)
+                let suivis = G.ennemis.filter { marcheurs.contains($0.type) && !$0.boss }
+                for e in G.ennemis { e.pv = 1e9; e.pvMax = 1e9 }
+                let depart = suivis.map { ($0.x, $0.y) }
+                var bouge = suivis.map { _ in 0.0 }
+                for _ in 0..<12 {
+                    avancerTest(0.5)
+                    for (i, e) in suivis.enumerated() { bouge[i] = max(bouge[i], Math.hypot(e.x - depart[i].0, e.y - depart[i].1)) }
+                }
+                for (i, e) in suivis.enumerated() {
+                    vus += 1
+                    if bouge[i] < 3 && Math.hypot(e.x - G.heros.x, e.y - G.heros.y) > 40 { coinces[e.type, default: 0] += 1 }
+                }
+            }
+        }
+        XCTAssertGreaterThan(vus, 100)
+        XCTAssertTrue(coinces.isEmpty, "coincés : \(coinces) sur \(vus)")
+    }
 }

@@ -344,7 +344,7 @@ func iaEnnemi(_ e: Ennemi, _ dt: Double) {
         if q < 2.8 { deplacer(e, dx / d * e.vit * dt, dy / d * e.vit * dt, true) }
         if (q > 1.0 && e.tirs == 0) || (q > 2.2 && e.tirs == 1) {
             e.tirs += 1
-            eventailE(e.x, e.y - 8, Math.atan2(h.y - 5 - (e.y - 8), dx), 3, 0.28, 48, sorte, degE(10))
+            eventailE(e.x, e.y - 8, Math.atan2(h.y - 5 - (e.y - 8), dx), 3, 0.28, 48, sorte, degE(8.5))
             SFX.jouer("tirE")
         }
         if q >= 3.6 && !e.tp { e.tp = true; let c = caseLibre(45); e.x = c.x; e.y = c.y }

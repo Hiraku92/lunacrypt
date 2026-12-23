@@ -10,7 +10,7 @@ let TYPES_PLUS: [String: TypeEnnemi] = [
     "acolyte": TypeEnnemi(pv: 28, r: 5, vit: 13, contact: 7, xp: 6, vol: false, distance: true),
     "araignee": TypeEnnemi(pv: 25, r: 5, vit: 46, contact: 9, xp: 4, vol: false),
     "ronceuse": TypeEnnemi(pv: 40, r: 5, vit: 0, contact: 10, xp: 5, vol: false, distance: true),
-    "corbeau": TypeEnnemi(pv: 18, r: 5, vit: 38, contact: 10, xp: 4, vol: true),
+    "corbeau": TypeEnnemi(pv: 18, r: 5, vit: 38, contact: 7.5, xp: 4, vol: true),
     "epouvantail": TypeEnnemi(pv: 58, r: 6, vit: 44, contact: 15, xp: 7, vol: false),
     "spore": TypeEnnemi(pv: 24, r: 5, vit: 12, contact: 7, xp: 4, vol: false),
     "masque": TypeEnnemi(pv: 24, r: 5, vit: 18, contact: 8, xp: 5, vol: true, distance: true),
@@ -19,7 +19,7 @@ let TYPES_PLUS: [String: TypeEnnemi] = [
     "noye": TypeEnnemi(pv: 42, r: 6, vit: 32, contact: 13, xp: 6, vol: false),
     "oeil": TypeEnnemi(pv: 28, r: 5, vit: 14, contact: 8, xp: 6, vol: true, distance: true),
     "comete": TypeEnnemi(pv: 26, r: 5, vit: 62, contact: 12, xp: 5, vol: true),
-    "golem": TypeEnnemi(pv: 100, r: 7, vit: 10, contact: 17, xp: 9, vol: false),
+    "golem": TypeEnnemi(pv: 95, r: 7, vit: 10, contact: 14, xp: 9, vol: false),
 ]
 let NOMS_CHAMPIONS_PLUS: [String: (String, String)] = [
     "loup": ("LOUP ALPHA", "ALPHA WOLF"), "feufollet": ("FEU FOLLET ROYAL", "ROYAL WISP"), "acolyte": ("GRAND ACOLYTE", "HIGH ACOLYTE"),
@@ -109,7 +109,7 @@ func iaMonstre2(_ e: Ennemi, _ dt: Double, _ dx: Double, _ dy: Double, _ d: Doub
         // plane en haut de la salle, annonce sa ligne, plonge à travers tout
         if e.mode == "vise" {
             e.ang = Math.atan2(dy, dx)
-            if e.t > 0.62 { e.mode = "plonge"; e.t = 0; e.vx = Math.cos(e.ang) * 200; e.vy = Math.sin(e.ang) * 200; SFX.jouer("corbeau") }
+            if e.t > 0.74 { e.mode = "plonge"; e.t = 0; e.vx = Math.cos(e.ang) * 200; e.vy = Math.sin(e.ang) * 200; SFX.jouer("corbeau") }
         } else if e.mode == "plonge" {
             if deplacer(e, e.vx * dt, e.vy * dt, true) || e.t > 0.75 { e.mode = "marche"; e.t = Math.random() * 0.6; e.cible = pointHaut() }
         } else {
@@ -191,7 +191,7 @@ func iaMonstre2(_ e: Ennemi, _ dt: Double, _ dx: Double, _ dy: Double, _ d: Doub
             if e.t > 1.5 { e.mode = "marche"; e.t = Math.random() * 0.5 }
         } else {
             garderDistance(e, dt, dx, dy, d, 55, 110)
-            if e.t > 2.6 { e.mode = "vise"; e.t = 0; lancerRayon(e, e.x, centreY(e), Math.atan2(h.y - 5 - centreY(e), dx), 0.95, 0.45, degE(14), suivi: 2.2); SFX.jouer("vise") }
+            if e.t > 2.6 { e.mode = "vise"; e.t = 0; lancerRayon(e, e.x, centreY(e), Math.atan2(h.y - 5 - centreY(e), dx), 0.95, 0.45, degE(11), suivi: 2.2); SFX.jouer("vise") }
         }
     case "comete":
         // rebondit sans fin, laisse des braises
@@ -205,12 +205,12 @@ func iaMonstre2(_ e: Ennemi, _ dt: Double, _ dx: Double, _ dy: Double, _ d: Doub
         if e.mode == "leve" {
             if e.t > 0.8 {
                 e.mode = "marche"; e.t = Math.random() * 0.5
-                lancerOnde(e.x, e.y, 74, dif > 0.5 ? 120 : 85, Math.atan2(dy, dx) + 1.2, 0.45, degE(12), "#b9a0ff")
+                lancerOnde(e.x, e.y, 74, dif > 0.5 ? 120 : 85, Math.atan2(dy, dx) + 1.2, 0.45, degE(10), "#b9a0ff")
             }
         } else {
             let (vx, vy) = directionVers(e)
             deplacer(e, vx * e.vit * dt, vy * e.vit * dt, false)
-            if e.t > 3 || (e.t > 1.6 && d < 34) { e.mode = "leve"; e.t = 0; frapper(e.x, e.y + 2, e.champion ? 32 : 24, 0.8, degE(16), "poing") }
+            if e.t > 3 || (e.t > 1.6 && d < 34) { e.mode = "leve"; e.t = 0; frapper(e.x, e.y + 2, e.champion ? 32 : 24, 0.8, degE(13), "poing") }
         }
     default:
         return false

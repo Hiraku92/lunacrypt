@@ -339,8 +339,8 @@ let TYPES: [String: TypeEnnemi] = TYPES_BASE.merging(TYPES_PLUS) { a, _ in a }
 let TYPES_BASE: [String: TypeEnnemi] = [
     "squelette": TypeEnnemi(pv: 30, r: 5, vit: 14, contact: 10, xp: 4, vol: false),
     "chauve": TypeEnnemi(pv: 16, r: 5, vit: 30, contact: 8, xp: 3, vol: true),
-    "fantome": TypeEnnemi(pv: 26, r: 5, vit: 12, contact: 8, xp: 5, vol: true, distance: true),
-    "chevalier": TypeEnnemi(pv: 70, r: 6, vit: 11, contact: 14, xp: 7, vol: false),
+    "fantome": TypeEnnemi(pv: 26, r: 5, vit: 12, contact: 7, xp: 5, vol: true, distance: true),
+    "chevalier": TypeEnnemi(pv: 66, r: 6, vit: 11, contact: 12, xp: 7, vol: false),
     "archer": TypeEnnemi(pv: 22, r: 5, vit: 16, contact: 8, xp: 4, vol: false, distance: true),
     "gargouille": TypeEnnemi(pv: 45, r: 6, vit: 0, contact: 10, xp: 5, vol: false, distance: true),
     "crane": TypeEnnemi(pv: 22, r: 5, vit: 24, contact: 9, xp: 4, vol: true),
@@ -475,7 +475,8 @@ func bloque(_ x: Double, _ y: Double, _ r: Double, _ vol: Bool, _ heros: Bool = 
     if x - r < 0 || x + r > Double(ARW) || y + r > Double(ARH) { return true }
     if y - r < 0 && !porte { return true }
     if vol { return false }
-    let rr = r - 0.01
+    // un ennemi large garde une emprise au sol d'une seule case : sinon, né contre un bloc, il ne pourrait plus jamais bouger
+    let rr = (heros ? r : min(r, 4.9)) - 0.01
     for (cx, cy) in [(x - rr, y - rr), (x + rr, y - rr), (x - rr, y + rr), (x + rr, y + rr)] {
         let c = caseGrille(Int(Math.floor(cx / Double(TUILE))), Int(Math.floor(cy / Double(TUILE))))
         if c == "#" || c == "o" { return true }

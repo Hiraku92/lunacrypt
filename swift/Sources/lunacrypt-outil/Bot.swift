@@ -126,8 +126,8 @@ final class Joueur {
             }
             h.x = x0; h.y = y0
             if k > 0 && Math.hypot(x - x0, y - y0) < 6 { s -= 4 }       // bloqué par un mur
-            // rester sur place attaque ; bouger ne sert qu'à éviter ou à se placer
-            if k == 0 { s += ici ? 3 + Math.min(7, Math.max(0, ennui - 3)) : -1 }      // l'impatience le fait tenter sa chance else { s += tirable(x, y) ? (ici ? 0.4 : 1.8) : 0 }
+            // rester sur place attaque (l'impatience le fait tenter sa chance) ; bouger ne sert qu'à éviter ou à se placer
+            if k == 0 { s += ici ? 3 + Math.min(7, Math.max(0, ennui - 3)) : -1 } else { s += tirable(x, y) ? (ici ? 0.4 : 1.8) : 0 }
             if let v = vers, k > 0 { let l = Math.max(1, Math.hypot(v.0, v.1)); s += (ennui > 12 ? 4 : 2.2) * (v.0 * dx + v.1 * dy) / l }
             // garder ses distances, éviter les coins
             if let p = proche { let d = Math.hypot(p.x - x, p.y - y), voulu = ennui > 12 ? 20.0 : (faux ? 34.0 + p.r : 62); if d < voulu { s -= (voulu - d) * 0.045 } }
