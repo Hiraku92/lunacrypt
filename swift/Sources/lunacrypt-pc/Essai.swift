@@ -43,9 +43,15 @@ final class Essai {
         let couleurs = cf_capturer(dossier + "\\" + (numero < 10 ? "0" : "") + "\(numero)-\(nom)" + ".bmp", ecran ? 1 : 0)
         noter("\(nom) : \(images) images, \(arrondi(temps / Double(max(1, images)) * 1000)) ms par image en moyenne, "
               + "\(arrondi(pire * 1000)) ms au pire, \(couleurs) couleurs, mémoire \(arrondi(cf_memoire(), 0)) Mo")
-        if couleurs < 16 { verifier("capture « \(nom) » non vide", false) }
+        // un écran lisible a toujours quelques textes ou traits clairs
+        let clairs = pixelsClairs()
+        if couleurs < 16 || clairs < 150 { verifier("écran « \(nom) » lisible (\(clairs) pixels clairs)", false) }
         totalImages += images; totalTemps += temps
         images = 0; temps = 0; pire = 0
+    }
+    private func pixelsClairs() -> Int {
+        let p = image(0).pixels
+        return stride(from: 0, to: p.count, by: 4).reduce(0) { $0 + (Int(p[$1]) + Int(p[$1 + 1]) + Int(p[$1 + 2]) > 420 ? 1 : 0) }
     }
     private func appuyer(_ code: Int32, _ secondes: Double = 0.1) {
         cf_simuler_touche(code, 1); avancer(secondes)
@@ -116,7 +122,8 @@ final class Essai {
         demo("accueil"); avancer(1.5)
         appuyer(0x28 /* bas */); appuyer(0x28); avancer(0.3)
         capturer("cadre-accueil")
-        demo("pause"); avancer(1)
+        demo("monde1"); avancer(1)
+        appuyer(0x1B /* Échap */); avancer(1)
         appuyer(0x26 /* haut */); avancer(0.3)
         capturer("cadre-pause")
         appuyer(0x0D /* Entrée */); avancer(0.4)

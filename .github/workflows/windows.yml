@@ -26,18 +26,17 @@ jobs:
       - uses: actions/cache@v4
         id: cache
         with:
-          path: musique
-          key: musique-pc-${{ hashFiles('jeu/musique/*.mp4', 'swift/outils/pc/musique.sh') }}
+          path: musique-pc
+          key: musique-pc-2-${{ hashFiles('jeu/musique/*.mp4', 'swift/outils/pc/musique.sh') }}
       - name: Convertir les musiques
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
-          rm -rf musique
-          bash swift/outils/pc/musique.sh jeu/musique musique
+          bash swift/outils/pc/musique.sh jeu/musique musique-pc
       - uses: actions/upload-artifact@v4
         with:
           name: musique-pc
-          path: musique
+          path: musique-pc
           retention-days: 3
 
   compiler:
@@ -65,7 +64,8 @@ jobs:
           $s = Get-AuthenticodeSignature "$env:RUNNER_TEMP\swift.exe"
           Write-Host "Signature : $($s.Status) $($s.SignerCertificate.Subject)"
           if ($s.Status -ne 'Valid') { exit 1 }
-          # seulement ce qui sert ici : compilateur sans vérifications internes, kit Windows 64 bits
+          # seulement ce qui sert ici : compilateur sans vérifications internes, kit Windows 64 bits. Garder l'option IDE :
+          # sans elle, Swift 6.4 oublie des DLL dont « swift build » a besoin (erreur 14001, swiftlang/swift#92379)
           $options = '/quiet', '/norestart', '/log', "$env:RUNNER_TEMP\swift.log", 'OptionsInstallAssertsToolchain=0', 'OptionsInstallNoAssertsToolchain=1',
             'OptionsDefaultToolchain=NoAsserts', 'OptionsInstallDBG=0', 'OptionsInstallPy=0', 'OptionsInstallAndroidPlatform=0',
             'OptionsInstallWindowsSDKARM64=0', 'OptionsInstallWindowsSDKX86=0'
@@ -92,27 +92,12 @@ jobs:
           & $rc /nologo /d COMPILATION=$env:GITHUB_RUN_NUMBER /fo lunacrypt.res lunacrypt.rc
           if ($LASTEXITCODE) { exit 1 }
 
-      - name: Diagnostic 14001
-        run: |
-          $ErrorActionPreference = 'Continue'
-          foreach ($o in 'swift-build', 'swift-test', 'swift-package') { cmd /c "$o --version 2>&1"; Write-Host "$o : $LASTEXITCODE" }
-          Start-Sleep 3
-          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'SideBySide' } -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object Message
-          (Get-ChildItem (Split-Path (Get-Command swift-build.exe).Source) -Directory | ForEach-Object Name) -join ' '
-          exit 0
-
+      # bibliothèques de Swift et de Foundation liées dans l'exe : il ne reste à livrer que les DLL de Visual C++
       - name: Compiler Lunacrypt.exe
         working-directory: swift
         run: |
-          swift build -c release --product lunacrypt-pc -Xlinker "$PWD\outils\pc\lunacrypt.res"
+          swift build -c release --product lunacrypt-pc --static-swift-stdlib -Xlinker "$PWD\outils\pc\lunacrypt.res"
           if ($LASTEXITCODE) { exit 1 }
-
-      - name: Essai de liaison statique
-        continue-on-error: true
-        working-directory: swift
-        run: |
-          swift build -c release --product lunacrypt-pc --static-swift-stdlib --scratch-path .build-statique -Xlinker "$PWD\outils\pc\lunacrypt.res"
-          Get-ChildItem .build-statique -Recurse -Filter lunacrypt-pc.exe | Format-List FullName, Length
 
       - uses: actions/download-artifact@v4
         with:

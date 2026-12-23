@@ -7,8 +7,10 @@ Si Windows affiche « Windows a protégé votre ordinateur » : Informations com
 COMMANDES
   Souris      clique et glisse pour marcher ; clique sur les boutons
   Clavier     Z Q S D ou les flèches pour marcher ; Échap : pause ou retour
-              Entrée ou Espace : valider ; 1 2 3 : choisir un don
-  Manette     stick ou croix pour marcher ; A : valider ; B ou Start : pause ou retour
+              Espace ou E : pouvoir de lune, une fois gagné ; 1 2 3 : choisir un don
+              Dans les menus, Entrée ou Espace : valider
+  Manette     stick ou croix pour marcher ; A, X ou gâchette droite : pouvoir de lune
+              Dans les menus, A : valider ; B ou Start : pause ou retour
   Dans les menus, les flèches ou le stick déplacent un cadre doré de bouton en bouton.
   F11 ou Alt+Entrée : plein écran ; Alt+F4 : quitter
 
