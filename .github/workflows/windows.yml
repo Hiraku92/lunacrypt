@@ -67,19 +67,11 @@ jobs:
           if ($s.Status -ne 'Valid') { exit 1 }
           # seulement ce qui sert ici : compilateur sans vérifications internes, kit Windows 64 bits
           $options = '/quiet', '/norestart', '/log', "$env:RUNNER_TEMP\swift.log", 'OptionsInstallAssertsToolchain=0', 'OptionsInstallNoAssertsToolchain=1',
-            'OptionsDefaultToolchain=NoAsserts', 'OptionsInstallDBG=0', 'OptionsInstallPy=0', 'OptionsInstallIDE=0', 'OptionsInstallAndroidPlatform=0',
+            'OptionsDefaultToolchain=NoAsserts', 'OptionsInstallDBG=0', 'OptionsInstallPy=0', 'OptionsInstallAndroidPlatform=0',
             'OptionsInstallWindowsSDKARM64=0', 'OptionsInstallWindowsSDKX86=0'
           $p = Start-Process "$env:RUNNER_TEMP\swift.exe" -ArgumentList $options -Wait -PassThru
           if ($p.ExitCode -notin 0, 3010) { Get-Content "$env:RUNNER_TEMP\swift.log" -Tail 60; exit 1 }
           Remove-Item "$env:RUNNER_TEMP\swift.exe"
-          # L'installeur de Swift 6.4 oublie des DLL dans le dossier des outils (« erreur 14001 », swiftlang/swift#92379) :
-          # chaque outil les cherche dans <outils>\<nom>\<nom>.dll, on les y remet depuis le dossier du moteur.
-          $s = "$env:LOCALAPPDATA\Programs\Swift"
-          $outils = (Get-Item "$s\Toolchains\*\usr\bin")[0].FullName
-          foreach ($dll in Get-Item "$s\Runtimes\*\usr\bin\*.dll" -Exclude 'msvcp*', 'vc*', 'concrt*') {
-            $place = "$outils\$($dll.BaseName)"
-            if (-not (Test-Path "$place\$($dll.Name)")) { Write-Host "ajout de $($dll.Name)"; $null = mkdir $place -Force; Copy-Item $dll $place }
-          }
 
       - name: Préparer l'environnement
         run: |
@@ -106,12 +98,7 @@ jobs:
           foreach ($o in 'swift-build', 'swift-test', 'swift-package') { cmd /c "$o --version 2>&1"; Write-Host "$o : $LASTEXITCODE" }
           Start-Sleep 3
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'SideBySide' } -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object Message
-          $outils = Split-Path (Get-Command swift-build.exe).Source
-          Get-ChildItem $outils -Directory | ForEach-Object { "$($_.Name) : $((Get-ChildItem $_ | ForEach-Object Name) -join ' ')" }
-          $mt = (Get-Item 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\mt.exe' | Sort-Object FullName)[-1].FullName
-          & $mt -nologo "-inputresource:$outils\swift-build.exe;#1" -out:a.xml; Get-Content a.xml
-          & $mt -nologo "-inputresource:$env:MOTEUR_SWIFT\FoundationXML.dll;#1" -out:b.xml; Get-Content b.xml
-          & $mt -nologo "-inputresource:$outils\swiftCore\swiftCore.dll;#1" -out:c.xml; Get-Content c.xml
+          (Get-ChildItem (Split-Path (Get-Command swift-build.exe).Source) -Directory | ForEach-Object Name) -join ' '
           exit 0
 
       - name: Compiler Lunacrypt.exe
