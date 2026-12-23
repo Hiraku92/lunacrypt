@@ -1,11 +1,19 @@
 # Lunacrypt
 
-Roguelite en salles, en pixel art gothique, pour iPhone. Sans pub, sans énergie, sans achat.
+Roguelite en salles, en pixel art gothique, pour iPhone et Windows. Sans pub, sans énergie, sans achat.
 
-- `jeu/` : le jeu (HTML5 canvas, JavaScript sans dépendance, sons synthétisés en Web Audio).
-- `App/` : l'app iOS, une vue web plein écran qui charge `jeu/` sans connexion.
-- `.github/workflows/compiler.yml` : compile l'app sur un Mac de GitHub Actions et publie `Lunacrypt.ipa` dans la version « derniere ».
-- `outils/bot.js` : joueur automatique pour tester une partie en accéléré.
-- `maquette/` : générateur des maquettes de direction artistique.
+- `swift/` : le moteur du jeu (Swift pur, sans dépendance) : règles, dessin pixel par pixel, sons synthétisés, tests.
+- `AppNatif/` : l'app iPhone (écran, toucher, son, vibrations) autour du moteur.
+- `swift/Sources/lunacrypt-pc/` : la version Windows (fenêtre, clavier, souris, manette).
+- `swift/Sources/lunacrypt-outil/` : captures de tous les écrans et joueur automatique qui mesure la difficulté.
+- `jeu/musique/` : les musiques ; `maquette/` : sources des sprites.
+- `jeu/` et `App/` : l'ancienne version web, gardée pour mémoire.
 
-Installation : télécharger `Lunacrypt.ipa` depuis la version « derniere », puis l'installer avec SideStore.
+Tout est compilé et testé par GitHub Actions :
+
+| Quoi | Où |
+|---|---|
+| iPhone : `LunacryptNatif.ipa`, à installer avec SideStore | version « natif » |
+| Windows : `Lunacrypt-windows.zip`, à décompresser | version « windows » |
+
+Mesurer la difficulté : changer les réglages de `swift/outils/parties.txt` et envoyer ; le bilan est dans l'exécution « Équilibrage ».

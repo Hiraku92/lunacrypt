@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 @testable import LunacryptMoteur
 
@@ -166,6 +167,23 @@ case "campagne":
         if !sauve.mondes![ch].fini { break }
     }
     print("campagne \(graine) : \(essais) parties, " + String(format: "%.1f h", heures))
+case "vitesse":
+    // temps de calcul et de dessin d'une image, scène par scène (à 60 images par seconde, il y a 16,7 ms ; à 120, 8,3 ms)
+    preparer()
+    var lignes: [(Double, String)] = []
+    for etape in DEMO_ETAPES {
+        demo(etape); avancer(0.5)
+        var temps: [Double] = []
+        for i in 0..<300 {
+            if G.scene == "jeu" { inp.x = Math.sin(Double(i) / 25); inp.y = Math.cos(Double(i) / 25) }
+            let t = DispatchTime.now().uptimeNanoseconds
+            _ = image(1.0 / 60)
+            temps.append(Double(DispatchTime.now().uptimeNanoseconds - t) / 1e6)
+        }
+        temps.sort()
+        lignes.append((temps[150], etape + String(repeating: " ", count: max(1, 18 - etape.count)) + "médiane \(Math.round(temps[150] * 100) / 100) ms, 99 % \(Math.round(temps[297] * 100) / 100) ms, pire \(Math.round(temps[299] * 100) / 100) ms"))
+    }
+    for l in lignes.sorted(by: { $0.0 > $1.0 }) { print(l.1) }
 case "sons":
     let dossier = args.count > 2 ? args[2] : "sons"
     try? FileManager.default.createDirectory(atPath: dossier, withIntermediateDirectories: true)

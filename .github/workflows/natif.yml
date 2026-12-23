@@ -1,6 +1,7 @@
 name: App native (Swift)
 
-# Lunacrypt β : moteur Swift + app native. Tests du moteur, captures dans le simulateur d'iPhone, puis .ipa.
+# Lunacrypt β : moteur Swift + app native. En parallèle : tests du moteur, captures dans le simulateur d'iPhone, .ipa.
+# La version « natif » n'est remplacée que si les trois ont réussi.
 on:
   push:
     branches: [main]
@@ -15,27 +16,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  natif:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests du moteur
+        run: |
+          set -o pipefail
+          cd swift && swift test -c release -Xswiftc -enable-testing --parallel 2>&1 | tail -40
+
+  simulateur:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-
       - name: Choisir le Xcode le plus récent
         run: |
           XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
           echo "Xcode : $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
-
-      - name: Tests du moteur
-        run: cd swift && swift test 2>&1 | tail -40
-
       - name: Générer le projet Xcode
         run: |
           brew install xcodegen
           xcodegen generate --spec project-natif.yml
-
       - name: Compiler pour le simulateur
         run: |
           set -o pipefail
@@ -43,7 +48,6 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim \
             | tee sim.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" sim.log || { grep -E "error:" -A3 sim.log | head -150; exit 1; }
-
       - name: Jouer la démonstration dans le simulateur et capturer l'écran
         run: |
           DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9] Pro( |\()" | head -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
@@ -58,11 +62,12 @@ jobs:
           sleep 8
           DOC="$(xcrun simctl get_app_container "$DEV" "$ID" data)/Documents"
           mkdir -p "$DOC"
-          i=0
-          for etape in accueil carte monde1 dons pause monde2-comte comte-phase2 monde3-boss sanctuaire dialogue fin reglages; do
+          i=0; ratees=0
+          # la liste des étapes est lue dans le moteur (DEMO_ETAPES)
+          for etape in $(sed -n '/DEMO_ETAPES = \[/,/\]/p' swift/Sources/LunacryptMoteur/Demo.swift | grep -oE '"[a-z0-9-]+"' | tr -d '"'); do
             echo $i > "$DOC/etape.txt"
             for k in $(seq 1 40); do [ "$(cat "$DOC/pret.txt" 2>/dev/null)" = "$i" ] && break; sleep 0.5; done
-            echo "étape $etape prête : $(cat "$DOC/pret.txt" 2>/dev/null)"
+            [ "$(cat "$DOC/pret.txt" 2>/dev/null)" = "$i" ] || { echo "étape $etape : pas prête"; ratees=$((ratees+1)); }
             xcrun simctl launch "$DEV" "$ID" -demo > /dev/null 2>&1 || true   # remet l'app au premier plan
             sleep 3
             i=$((i+1))
@@ -70,13 +75,23 @@ jobs:
           done
           xcrun simctl spawn "$DEV" log show --last 10m --predicate 'process == "LunacryptNatif"' --style compact > captures/journal.txt 2>&1 || true
           ls -l captures
-
+          [ $ratees = 0 ]
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: captures-simulateur
           path: captures
 
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Générer le projet Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          brew install xcodegen
+          xcodegen generate --spec project-natif.yml
       - name: Compiler pour iPhone
         run: |
           set -o pipefail
@@ -85,15 +100,30 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             | tee ios.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" ios.log || { grep -E "error:" -A3 ios.log | head -150; exit 1; }
-
-      - name: Fabriquer le .ipa et le publier dans la version « natif »
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Fabriquer le .ipa
         run: |
           APP=build/Build/Products/Release-iphoneos/LunacryptNatif.app
+          ls -l "$APP" "$APP/musique"
           codesign -f -s - "$APP"
           mkdir -p Payload && cp -R "$APP" Payload/
           zip -qry LunacryptNatif.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: LunacryptNatif.ipa
+
+  publier:
+    needs: [tests, simulateur, ipa]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa
+      - name: Publier dans la version « natif »
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           gh release delete natif -y --cleanup-tag || true
-          gh release create natif LunacryptNatif.ipa --prerelease --title "Lunacrypt Beta (Swift)" \
-            --notes "Version native en Swift, compilée depuis ${GITHUB_SHA::7}. S'installe à côté de Lunacrypt."
+          { cat swift/outils/nouveautes.md; echo; echo "Compilé depuis ${GITHUB_SHA::7}. S'installe à la place de la bêta précédente, en gardant la progression."; } > notes.md
+          gh release create natif LunacryptNatif.ipa --prerelease --title "Lunacrypt Beta (Swift)" --notes-file notes.md
