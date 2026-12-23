@@ -66,11 +66,11 @@ final class PartieTests: XCTestCase {
             for i in 0..<CHAPITRES.count { sauve.mondes![i].fini = i < ch; sauve.mondes![i].vu = true }
             demoSalle(ch, 50, invincible: true)
             var n = 0
-            while n < 60 * 240 && ["jeu", "don"].contains(G.scene) {
+            while n < 60 * 150 && ["jeu", "don"].contains(G.scene) {
                 n += 1
                 if G.scene == "don" { choisirDon(G.offres[0]); continue }
                 if n % 30 == 0 { for e in G.ennemis where !e.mort && e.apparition <= 0 { blesser(e, max(4, e.pvMax * 0.03), false) } }
-                if G.nettoyee { G.heros.x = 75; G.heros.y = 3; inp.actif = true; inp.ox = 0; inp.oy = 0; inp.x = 0; inp.y = -12 } else { inp.actif = false }
+                if G.nettoyee { if G.heros.y > 14 { G.heros.x = 75; G.heros.y = 8 }; inp.actif = true; inp.ox = 0; inp.oy = 0; inp.x = 0; inp.y = -12 } else { inp.actif = false }
                 _ = image(1.0 / 60)
             }
             XCTAssertTrue(["dialogue", "fin"].contains(G.scene), "monde \(ch + 1) : le boss ne tombe pas (\(G.scene), \(G.ennemis.map { $0.type + ":" + String(Int($0.pv)) }))")

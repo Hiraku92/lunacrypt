@@ -353,8 +353,11 @@ let NOMS_CHAMPIONS: [String: (String, String)] = [
 func nomChampion(_ t: String) -> String { let n = NOMS_CHAMPIONS[t] ?? NOMS_CHAMPIONS_PLUS[t] ?? ("CHAMPION", "CHAMPION"); return L(n.0, n.1) }
 /// vie et dégâts des ennemis selon le monde : la pente s'adoucit, ce sont les ennemis eux-mêmes qui deviennent plus retors
 let PV_MONDE: [Double] = [1, 1.32, 1.62, 1.85, 2.08, 2.32], DEG_MONDE: [Double] = [1, 1.14, 1.27, 1.38, 1.48, 1.58]
-func multPv() -> Double { let p = G.partie!, d = difficulte(); return 1.1 * PV_MONDE[p.quotidien ? 1 : p.ch] * (1 + 3 * d + 1.6 * d * d) * (1 + 0.2 * Double(p.noires)) }
-func degE(_ b: Double) -> Double { let p = G.partie!; return Math.round(b * 1.05 * DEG_MONDE[p.quotidien ? 1 : p.ch] * (1 + 1.6 * difficulte()) * (1 + 0.12 * Double(p.noires))) }
+/// réglages d'ensemble, comparés par les mesures du joueur automatique (outil : variables REGLAGE_…)
+struct Reglages { var pv = 1.0, deg = 1.0, degFin = 0.0, nb = 0.0, boss = 1.0 }
+var REGLAGES = Reglages()
+func multPv() -> Double { let p = G.partie!, d = difficulte(); return 1.1 * REGLAGES.pv * PV_MONDE[p.quotidien ? 1 : p.ch] * (1 + 3 * d + 1.6 * d * d) * (1 + 0.2 * Double(p.noires)) }
+func degE(_ b: Double) -> Double { let p = G.partie!; return Math.round(b * 1.05 * REGLAGES.deg * DEG_MONDE[p.quotidien ? 1 : p.ch] * (1 + (1.6 + REGLAGES.degFin) * difficulte()) * (1 + 0.12 * Double(p.noires))) }
 /// vitesse des ennemis : pleine lune, pacte de hâte, lunes noires
 func vifE() -> Double { let p = G.partie!; return (p.lune == 4 ? 1.07 : 1) * (p.pactes.contains("hate") ? 1.12 : 1) * (1 + 0.03 * Double(p.noires)) }
 
@@ -381,7 +384,7 @@ func creerBoss(_ type: String) -> Ennemi {
     if type == "comte" { return creerComte() }
     if BOSS_NOUVEAUX.contains(type) { return creerBoss2(type) }
     let base: Double = ["nyctale": 380, "gardien": 600, "roi": 640][type] ?? 600
-    let pv = Math.round(base * multPv())
+    let pv = Math.round(base * multPv() * REGLAGES.boss)
     let e = Ennemi()
     e.type = type; e.boss = true; e.x = Double(ARW) / 2; e.y = 62; e.r = ["nyctale": 12, "gardien": 10, "roi": 12][type] ?? 10
     e.pv = pv; e.pvMax = pv; e.contact = 16; e.xp = 40; e.vol = type == "nyctale"; e.t = 0; e.mode = "intro"; e.cycle = 0; e.apparition = 1.2; e.anim = 0
@@ -410,7 +413,7 @@ func caseLibre(_ distMin: Double = 60, _ r: () -> Double = Math.random) -> (x: D
 /// fait apparaître une vague d'ennemis ; part = fraction du nombre habituel
 func peupler(_ r: () -> Double, _ part: Double) {
     let p = G.partie!, types = typesDispo(), dif = difficulte(), epreuve = G.typeSalle == "epreuve"
-    var n = min(11, 3 + Int(Math.floor(dif * 6)) + (p.ch != 0 ? 1 : 0)), liste = types, elite = 0.05 + dif * 0.2 + 0.04 * Double(p.noires)
+    var n = min(12, 3 + Int(Math.floor(dif * 6 + REGLAGES.nb)) + (p.ch != 0 ? 1 : 0)), liste = types, elite = 0.05 + dif * 0.2 + 0.04 * Double(p.noires)
     let volants = types.filter { TYPES[$0]!.vol }, tireurs = types.filter { TYPES[$0]!.distance }
     let lourds = types.filter { TYPES[$0]!.pv >= 40 }
     // chaque salle a son ambiance : mêlée, essaim volant, tireurs, quelques costauds, ou un seul type en bande

@@ -52,7 +52,7 @@ final class Ennemi {
 final class Tir {   // dague du héros (et os d'Oscar, mini-dagues)
     var x = 0.0, y = 0.0, vx = 0.0, vy = 0.0, a = 0.0, deg = 0.0, crit = false
     var rebond = 0, percant = false, touches: [ObjectIdentifier] = [], vie = 2.2, sorte = "dague", enfant = false, rot = 0.0
-    var rayon = 3.0, traverse = false, guide = false, boom = false, retour = false
+    var rayon = 3.0, traverse = false, guide = false, boom = false, retour = false, vole = 0.0
     func touche(_ e: Ennemi) -> Bool { touches.contains(ObjectIdentifier(e)) }
 }
 

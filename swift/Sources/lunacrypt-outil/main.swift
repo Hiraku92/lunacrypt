@@ -86,6 +86,9 @@ func talentsDe(_ s: String?) -> [String: Int] {
 let args = CommandLine.arguments
 let commande = args.count > 1 ? args[1] : "aide"
 Math.semer(12345)
+// réglages à comparer : REGLAGE_PV=1.3 REGLAGE_DEG=1.5 …
+func reglage(_ nom: String, _ defaut: Double) -> Double { Double(ProcessInfo.processInfo.environment["REGLAGE_" + nom] ?? "") ?? defaut }
+REGLAGES = Reglages(pv: reglage("PV", REGLAGES.pv), deg: reglage("DEG", REGLAGES.deg), degFin: reglage("DEGFIN", REGLAGES.degFin), nb: reglage("NB", REGLAGES.nb), boss: reglage("BOSS", REGLAGES.boss))
 
 switch commande {
 case "images":
@@ -137,7 +140,7 @@ case "bot":
         sauve.armes = ARMES.map { $0.id }; sauve.arme = arme; sauve.pouvoirs = POUVOIRS.map { $0.id }; sauve.pouvoir = sauve.pouvoirs[k % sauve.pouvoirs.count]
         nouvellePartie(ModePartie(ch: ch)); G.scene = "jeu"
         let r = jouerPartie(profil)
-        print(json(r, ["arme": arme, "pouvoir": sauve.pouvoir, "graine": graine + k]))
+        print(json(r, ["variante": ProcessInfo.processInfo.environment["VARIANTE"] ?? "", "arme": arme, "pouvoir": sauve.pouvoir, "graine": graine + k]))
     }
 case "campagne":
     let graine = args.count > 2 ? Int(args[2]) ?? 1 : 1
