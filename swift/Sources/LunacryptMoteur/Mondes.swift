@@ -266,8 +266,13 @@ func dessinerTuiles(_ x: Toile, _ grille: [[Character]], _ OX: Double, _ OY: Dou
                 x.fillRect(px + 1 + Math.floor(rnd() * 5), py + 3 + Math.floor(rnd() * 5), 3, 1)
                 x.globalAlpha = 1
             } else if c == "*" {
-                x.fillStyle = "#6a68a8"; x.fillRect(px, py, T, T); x.fillStyle = "#dcd8f4"; x.fillRect(px, py, T, 1); x.fillRect(px, py, 1, T); x.fillStyle = "#3a3866"; x.fillRect(px, py + T - 1, T, 1); x.fillRect(px + T - 1, py, 1, T)
-                x.fillStyle = "#f4eed2"; x.fillRect(px + 4, py + 2, 3, 1); x.fillRect(px + 3, py + 3, 2, 4); x.fillRect(px + 4, py + 7, 3, 1)
+                // dalle ronde de pierre de lune, un vrai croissant gravé dedans
+                x.fillStyle = "#4a4884"; x.fillRect(px + 1, py, T - 2, T); x.fillRect(px, py + 1, T, T - 2)
+                x.fillStyle = "#2c2a58"; x.fillRect(px + 1, py + 1, T - 2, T - 2)
+                x.fillStyle = "#6a68b0"; x.fillRect(px + 2, py, T - 4, 1); x.fillRect(px, py + 2, 1, T - 5)
+                x.fillStyle = "#f4eed2"
+                for (cx, cy, cw) in [(4.0, 1.0, 3.0), (3, 2, 2), (2, 3, 3), (2, 4, 2), (2, 5, 3), (3, 6, 3), (4, 7, 4)] { x.fillRect(px + cx, py + cy, cw, 1) }
+                x.fillStyle = "#c9bf95"; x.fillRect(px + 7, py + 6, 1, 1); x.fillRect(px + 3, py + 4, 1, 1)
             }
         }
     }

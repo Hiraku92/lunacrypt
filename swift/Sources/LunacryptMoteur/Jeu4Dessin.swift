@@ -322,7 +322,7 @@ func dessinerMonde() {
     for (eo, _) in ents {
         guard let e = eo else {
             ombre(OX + h.x, OY + h.y + 3, 12)
-            if h.inv > 0 && Int(Math.floor(h.inv * 14)) % 2 != 0 { continue }
+            if h.inv > 0 && h.garde <= 0 && Int(Math.floor(h.inv * 14)) % 2 != 0 { continue }
             let s = h.bouge && Int(Math.floor(h.marche * 7)) % 2 != 0 ? sp("heros2") : sp("heros")
             if h.s.reflet > 0 { let q = posReflet(); dessinerSprite(s, OX + q.x - 7, OY + q.y - 14, -h.face, true, 0.28 + 0.1 * Math.sin(G.t * 5)) }
             if h.s.elan > 0 && h.course > 0.7 { for k in 1..<4 { dessinerSprite(s, OX + h.x - 7 - h.allureX * 0.03 * Double(k), OY + h.y - 14 - h.allureY * 0.03 * Double(k), h.face, true, 0.2 - Double(k) * 0.05) } }
@@ -348,7 +348,7 @@ func dessinerMonde() {
             if Math.random() < 0.06 { G.parts.append(Part(x: e.x + (Math.random() - 0.5) * 10, y: centreY(e) - 4, vx: 0, vy: -12, t: 0.5, col: ca, g: 0)) }
         }
         dessinerSprite(s, sx2, sy2, e.face, false, alpha, ech)
-        if e.flash > 0 { dessinerSprite(s, sx2, sy2, e.face, true, 0.85 * e.alpha, ech) }
+        if e.flash > 0 { dessinerSprite(s, sx2, sy2, e.face, true, (e.boss ? (e.type == "lune" ? 0.22 : 0.45) : 0.85) * e.alpha, ech) }
         else if e.gel > 0 { dessinerSprite(s, sx2, sy2, e.face, true, 0.22 * e.alpha, ech) }
         if !e.boss && e.pv < e.pvMax { barre(OX + e.x - 5, sy2 - 4, 10, e.pv / e.pvMax, e.elite ? affixeDe(e).col : "#e0303f") }
         dessinerDetail2(e)

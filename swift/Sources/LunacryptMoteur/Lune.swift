@@ -67,7 +67,7 @@ func dessinerLune(_ x: Toile, _ cx: Double, _ cy: Double, _ r: Double, _ phase: 
 // ------------------------------------------------------------------ pouvoirs de lune
 struct Pouvoir { let id, nom, nomEn, desc, descEn, icone: String; let prix: Int }
 let POUVOIRS: [Pouvoir] = [
-    Pouvoir(id: "croissant", nom: "CROISSANT", nomEn: "CRESCENT", desc: "UN GRAND CROISSANT TOURNE AUTOUR DE TOI, TRANCHE LES ENNEMIS ET EFFACE LES TIRS.", descEn: "A GREAT CRESCENT SPINS AROUND YOU, CUTS ENEMIES AND ERASES SHOTS.", icone: "pvCroissant", prix: 0),
+    Pouvoir(id: "croissant", nom: "CROISSANT", nomEn: "CRESCENT", desc: "UN CROISSANT TOURNE AUTOUR DE TOI : IL TRANCHE, ET EFFACE LES TIRS.", descEn: "A CRESCENT SPINS AROUND YOU: IT CUTS FOES AND ERASES SHOTS.", icone: "pvCroissant", prix: 0),
     Pouvoir(id: "eclipse", nom: "ÉCLIPSE", nomEn: "ECLIPSE", desc: "PENDANT 4 S, ENNEMIS ET TIRS SONT PRESQUE FIGÉS.", descEn: "FOR 4 S, ENEMIES AND SHOTS ALMOST FREEZE.", icone: "pvEclipse", prix: 350),
     Pouvoir(id: "maree", nom: "MARÉE", nomEn: "TIDE", desc: "UNE VAGUE DE LUMIÈRE REPOUSSE TOUT ET BLESSE FORT.", descEn: "A WAVE OF LIGHT PUSHES EVERYTHING BACK AND HITS HARD.", icone: "pvMaree", prix: 500),
     Pouvoir(id: "rousse", nom: "LUNE ROUSSE", nomEn: "BLOOD MOON", desc: "PENDANT 6 S : +40 % DE DÉGÂTS, ET CHAQUE COUP TE SOIGNE.", descEn: "FOR 6 S: +40 % DAMAGE, AND EVERY HIT HEALS YOU.", icone: "pvRousse", prix: 700),
@@ -90,7 +90,7 @@ func declencherPouvoir() {
     compter("pouvoirs")
     let h = G.heros!
     G.flashL = 0.35; G.secousse = Math.max(G.secousse, 0.2)
-    h.inv = Math.max(h.inv, 0.6)
+    h.inv = Math.max(h.inv, 0.6); h.garde = 0.6      // protégé un instant, sans clignoter
     SFX.jouer("pouvoir")
     switch p.pouvoir {
     case "eclipse": G.eclipseT = 4

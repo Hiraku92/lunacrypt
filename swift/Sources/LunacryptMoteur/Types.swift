@@ -19,7 +19,7 @@ final class Heros {
     var x = 0.0, y = 0.0, r = 4.0, pv = 0.0, pvMax = 0.0, vit = 82.0, cd = 0.3, face = 1.0, inv = 0.0, marche = 0.0, bouge = false
     var bouclierT = 0.0, immobile = 0.0, pluieT = 2.0, mobileCd = 0.0
     var arme = "dagues", lent = 0.0, zoneT = 0.0, sillageT = 0.0, course = 0.0, attaques = 0, amesAimant = 0, vampT = 0.0
-    var surLune = false, dansEau = false, sansTouche = true, couronneT = 0.0, secondSouffle = false, allureX = 0.0, allureY = 0.0
+    var surLune = false, dansEau = false, sansTouche = true, couronneT = 0.0, secondSouffle = false, garde = 0.0, allureX = 0.0, allureY = 0.0
     let s = Stats()
 }
 

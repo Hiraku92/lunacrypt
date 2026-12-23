@@ -116,13 +116,13 @@ case "images":
     demo("serments"); G.page = 1; avancer(1); capture("54-serments-2")
     for id in ["loup", "lune", "masque"] { demo("bestiaire"); G.fiche = id; avancer(1); capture("55-bestiaire-" + id) }
     for (i, a) in ARMES.enumerated() { sauve.arme = a.id; demoSalle(1, 12, invincible: true, dons: ["double"]); avancer(3.2); capture("60-arme\(i)-" + a.id) }
-    sauve.arme = "dagues"
+    sauve.arme = "dagues"; sauve.pouvoirs = POUVOIRS.map { $0.id }
     for (i, p) in POUVOIRS.enumerated() { sauve.pouvoir = p.id; demoSalle(2, 22, invincible: true); avancer(2); G.partie!.jauge = 1; G.partie!.jaugePrete = true; avancer(0.1); capture("61-jauge\(i)"); declencherPouvoir(); avancer(0.35); capture("61-pouvoir\(i)-" + p.id) }
     for l in ["debut3", "fin4", "fin5"] { G.partie = nil; lancerDialogue(l, "carte", {}); avancer(1.6); capture("62-dialogue-" + l) }
-    sauve.langue = "en"
+    LANG = "en"
     demo("preparation"); avancer(1); capture("70-en-preparation"); demo("armurerie"); avancer(1); capture("71-en-armurerie"); demo("serments"); avancer(1); capture("72-en-serments"); demo("accueil"); avancer(1.5); capture("73-en-accueil")
     // écran d'iPhone SE : le plus petit
-    sauve.langue = "fr"
+    LANG = "fr"
     redimensionner(cw: 750, ch: 1334, st: 20, sb: 0, dpr: 2)
     for e in ["accueil", "carte", "preparation", "armurerie", "bestiaire", "serments", "talents", "monde4-boss", "colporteur", "pacte", "fin"] { demo(e); avancer(1.4); capture("80-petit-" + e) }
 case "bot":

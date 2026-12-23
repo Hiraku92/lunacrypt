@@ -134,10 +134,11 @@ func dessinerAccueil() {
     G.ui.append(ZoneUi(x: lw / 2 + 18, y: sol - 36, w: 34, h: 36, fn: derangerOscar, cle: nil))
     if G.oscarN >= 0 && G.oscarT < 4.5 {
         let m = MOTS_OSCAR[G.oscarN], wi = 118, l = couper(L(m.0, m.1), wi - 10), hb = Double(l.count * 9 + 8)
-        let xb = lw - Double(wi) - 6, yb = sol - 44 - hb
+        let xb = lw - Double(wi) - 6, yb = sol - 62 - hb
         ctx.save(); ctx.globalAlpha = Math.min(1, Math.min(G.oscarT * 8, (4.5 - G.oscarT) * 3))
         panneau(xb, yb, Double(wi), hb, "#e3b44c", "#14101f")
-        ctx.fillStyle = "#e3b44c"; ctx.fillRect(lw / 2 + 31, yb + hb, 5, 1); ctx.fillRect(lw / 2 + 32, yb + hb + 1, 3, 1); ctx.fillRect(lw / 2 + 33, yb + hb + 2, 1, 1)
+        ctx.fillStyle = "#e3b44c"
+        for k in 0..<7 { ctx.fillRect(Math.floor(lw / 2) + 30 + Double(k) * 0.5, yb + hb + Double(k * 3), Double(7 - k), 3) }
         for (k, t) in l.enumerated() { texte(ctx, t, xb + 5, yb + 5 + Double(k * 9), "#f2eefc", 1, "g", nil) }
         ctx.restore()
     }
@@ -160,7 +161,7 @@ func dessinerAccueil() {
     }, t0)
     avec(7, {
         bouton(L("BESTIAIRE", "BESTIARY"), x, y2, wd, 19, "sombre", { ouvrirEcran("bestiaire") })
-        bouton(L("SERMENTS", "OATHS"), x + w - wd, y2, wd, 19, "sombre", { sauve.nouveautes = 0; ouvrirEcran("serments") }, 1, sauve.nouveautes > 0)
+        bouton(L("SERMENTS", "OATHS"), x + w - wd, y2, wd, 19, "sombre", { _ = verifierSerments(); sauve.nouveautes = 0; sauver(); ouvrirEcran("serments") }, 1, sauve.nouveautes > 0)
     }, t0)
 }
 
@@ -225,7 +226,7 @@ func dessinerArmurerie() {
             texte(ctx, a.nom, x + 38, yy + 4, "#ffffff", 1)
             for (k, l) in couper(a.desc, Int(w) - 42).prefix(4).enumerated() { texte(ctx, l, x + 38, yy + 14 + Double(k * 9), "#c9c3e0", 1, "g", nil) }
             if pris { texte(ctx, L("PRISE", "ON"), x + 19, yy + 42, "#ffe08a", 1, "c") }
-            else if aMoi { texte(ctx, L("PRENDRE", "TAKE"), x + 19, yy + 42, "#8a84ac", 1, "c", nil) }
+            else if aMoi { texte(ctx, L("À TOI", "OWNED"), x + 19, yy + 42, "#8a84ac", 1, "c", nil) }
             else { prixAmes(a.prix, x + 32, yy + 42, ok, refusDe(a.id)) }
         }, G.sceneT, "x", i % 2 != 0 ? -1 : 1)
         G.ui.append(ZoneUi(x: x, y: y, w: w, h: hc, fn: { if armes { acheterOuEquiper(a.id, a.prix, \.armes, \.arme) } else { acheterOuEquiper(a.id, a.prix, \.pouvoirs, \.pouvoir) } }, cle: cle))

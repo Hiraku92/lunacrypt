@@ -20,6 +20,7 @@ public func demoSalle(_ ch: Int, _ salle: Int, invincible: Bool = false, dons: [
     G.scene = "jeu"; G.partie!.enAttente = 0
     for id in dons { if let d = donDe(id) { d.f(G.heros); G.partie!.dons[id] = 1; G.partie!.donsOrdre.append(id) } }
     G.partie!.salle = salle - 1; entrerSalle(false)
+    G.voile = 0
     if invincible { G.heros.pvMax = 1e6; G.heros.pv = 1e6 }
 }
 func demoRencontre(_ type: String) {

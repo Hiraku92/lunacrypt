@@ -42,6 +42,8 @@ let GLYPHES: [Character: [String]] = [
     ",": ["..", "..", "..", "..", "..", ".#", "#."],
     ":": [".", ".", "#", ".", ".", "#", "."],
     "!": ["#", "#", "#", "#", "#", ".", "#"],
+    "<": ["...#", "..##", ".###", "####", ".###", "..##", "...#"],
+    ">": ["#...", "##..", "###.", "####", "###.", "##..", "#..."],
     "?": [".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."],
     "-": ["...", "...", "...", "###", "...", "...", "..."],
     "+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
@@ -170,7 +172,11 @@ func mini(_ ctx: Toile, _ str: Any, _ x: Double, _ y: Double, _ couleur: String 
 
 /// Coupe un texte en lignes qui tiennent dans une largeur donnée.
 func couper(_ str: String, _ largeur: Int, _ sc: Int = 1) -> [String] {
-    let mots = str.components(separatedBy: " ")
+    // la ponctuation double et les unités restent collées au mot d'avant (jamais « : » ou « % » en début de ligne)
+    var mots: [String] = []
+    for m in str.components(separatedBy: " ") {
+        if let d = mots.last, [":", "!", "?", ";", "%", "»", "S"].contains(m) || m == "%." || m == "%," { mots[mots.count - 1] = d + " " + m } else { mots.append(m) }
+    }
     var lignes: [String] = []
     var l = ""
     for m in mots {

@@ -37,8 +37,9 @@ jobs:
       # tests et captures en même temps : ils ne dépendent pas l'un de l'autre
       - name: Tests et captures
         run: |
+          set +e
           cd swift
-          swift build -c release --build-tests -Xswiftc -enable-testing 2>&1 | grep -E "error:|Build" -A3 | tail -40
+          swift build -c release --build-tests -Xswiftc -enable-testing 2>&1 | grep -E "error:|Build" -A3 | tail -4
           OUTIL=$(swift build -c release --show-bin-path)/lunacrypt-outil
           mkdir -p ../sortie
           timeout 900 $OUTIL images ../sortie/captures > ../images.log 2>&1 & IMAGES=$!
@@ -46,6 +47,7 @@ jobs:
           wait $IMAGES; I=$?
           echo "== captures (code $I)"; tail -5 ../images.log
           echo "== tests (code $T)"; grep -vE "^\[[0-9]+/[0-9]+\] (Testing|Compiling)" ../tests.log | tail -60
+          cp ../tests.log ../images.log ../sortie/
           [ $T -eq 0 ] && [ $I -eq 0 ]
 
       - name: Équilibrage

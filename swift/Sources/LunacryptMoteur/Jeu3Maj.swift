@@ -93,7 +93,7 @@ func maj(_ dt: Double) {
         h.cd -= dt
         if h.cd <= 0 { h.cd = attaquer() ? 1 / cadence() : 0.05 }
     }
-    h.inv = Math.max(0, h.inv - dt)
+    h.inv = Math.max(0, h.inv - dt); h.garde = Math.max(0, h.garde - dt)
     h.bouclierT = Math.max(0, h.bouclierT - dt)
     h.vampT = Math.max(0, h.vampT - dt)
     majDons2(dt, combat)
