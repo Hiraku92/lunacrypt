@@ -43,6 +43,8 @@ jobs:
     needs: musique
     runs-on: windows-2025
     timeout-minutes: 60
+    outputs:
+      pret: ${{ steps.paquet.outcome }}
     defaults:
       run:
         shell: pwsh
@@ -117,6 +119,7 @@ jobs:
           Write-Host "Dossier : $([math]::Round((Get-ChildItem paquet -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)) Mo ; zip : $([math]::Round((Get-Item essai.zip).Length / 1MB, 1)) Mo"
 
       - uses: actions/upload-artifact@v4
+        id: paquet
         with:
           name: Lunacrypt-windows
           path: paquet
@@ -129,6 +132,8 @@ jobs:
 
   essai:
     needs: compiler
+    # même si un test du moteur échoue : le zip et les captures restent utiles (rien n'est publié dans ce cas)
+    if: ${{ !cancelled() && needs.compiler.outputs.pret == 'success' }}
     runs-on: windows-2025
     timeout-minutes: 15
     defaults:
@@ -165,7 +170,7 @@ jobs:
           path: captures
 
   publier:
-    needs: essai
+    needs: [compiler, essai]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
