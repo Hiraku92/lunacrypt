@@ -100,6 +100,18 @@ jobs:
           & $rc /nologo /d COMPILATION=$env:GITHUB_RUN_NUMBER /fo lunacrypt.res lunacrypt.rc
           if ($LASTEXITCODE) { exit 1 }
 
+      - name: Diagnostic 14001
+        run: |
+          foreach ($o in 'swift-build', 'swift-test', 'swift-package') { & $o --version; Write-Host "$o : $LASTEXITCODE" }
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'SideBySide' } -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object Message
+          $outils = Split-Path (Get-Command swift-build.exe).Source
+          Get-ChildItem $outils -Directory | ForEach-Object { "$($_.Name) : $((Get-ChildItem $_ | ForEach-Object Name) -join ' ')" }
+          $mt = (Get-Item 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\mt.exe' | Sort-Object FullName)[-1].FullName
+          & $mt -nologo "-inputresource:$outils\swift-build.exe;#1" -out:a.xml; Get-Content a.xml
+          & $mt -nologo "-inputresource:$env:MOTEUR_SWIFT\FoundationXML.dll;#1" -out:b.xml; Get-Content b.xml
+          & $mt -nologo "-inputresource:$outils\swiftCore\swiftCore.dll;#1" -out:c.xml; Get-Content c.xml
+          exit 0
+
       - name: Compiler Lunacrypt.exe
         working-directory: swift
         run: |
